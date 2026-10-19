@@ -1,7 +1,9 @@
 import type { Assignment } from './planner';
 
+const apiOrigin = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${apiOrigin}/api${path}`, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...options?.headers }
   });
