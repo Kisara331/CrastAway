@@ -1,32 +1,13 @@
-# React + TypeScript + Vite
+# Smart Assignment Planner frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite + Tailwind. Supabase handles accounts; Express handles
+private assignments and AI. Configure `.env` using `.env.example`, then run
+`npm ci` and `npm run dev`. See [setup](../docs/SETUP.md) for exact values.
 
-Currently, two official plugins are available:
+`npm test` checks planner logic; `npm run build` checks TypeScript and production
+bundling; `npm run test:e2e` checks account, assignment, and AI browser flows.
+Install the test browser first with `npx playwright install chromium`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The existing planner algorithm remains in `src/planner.ts`. Authentication lives
+in `src/auth/`, routes in `src/Root.tsx`, the dashboard in `src/App.tsx`, and the
+assignment dialog and AI interface in `src/components/`.

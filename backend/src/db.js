@@ -1,13 +1,17 @@
-import pg from 'pg';
+import pg from "pg";
+import { readFile } from "node:fs/promises";
 
 const { Pool } = pg;
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : undefined
+  ssl:
+    process.env.DATABASE_SSL === "true"
+      ? { rejectUnauthorized: true }
+      : undefined,
 });
 
-export async function initializeDatabase() {
-  await pool.query(`
+export async function initializeDatabase(db = pool) {
+  await db.query(`
     CREATE TABLE IF NOT EXISTS assignments (
       id UUID PRIMARY KEY,
       title TEXT NOT NULL,
@@ -20,4 +24,10 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await db.query(
+    await readFile(
+      new URL("../migrations/001_private_assignments.sql", import.meta.url),
+      "utf8",
+    ),
+  );
 }

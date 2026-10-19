@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { isAssignment } from "../planner";
+import type { Assignment } from "../planner";
+
+export default function AssignmentForm({
+  initial,
+  courses,
+  onSave,
+  onClose,
+  busy,
+  saveError,
+}: {
+  initial: Assignment;
+  courses: string[];
+  onSave: (a: Assignment) => void;
+  onClose: () => void;
+  busy: boolean;
+  saveError: string;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const cleaned = {
+      ...draft,
+      title: draft.title.trim(),
+      course: draft.course.trim(),
+    };
+    if (!isAssignment(cleaned)) {
+      setError(
+        "Check all fields. Add a title, course, valid date, and numbers within the indicated ranges.",
+      );
+      return;
+    }
+    onSave(cleaned);
+  }
+  return (
+    <dialog
+      ref={dialog}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+        else onClose();
+      }}
+      aria-labelledby="assignment-title"
+      className="assignment-dialog"
+    >
+      <form onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="eyebrow">MAKE ROOM FOR WHAT MATTERS</p>
+              <h2 id="assignment-title">
+                {initial.title ? "Edit assignment" : "Add an assignment"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Close form"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <label className="sm:col-span-2">
+              Assignment title
+              <input
+                autoFocus
+                required
+                maxLength={160}
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                placeholder="e.g. Search algorithms homework"
+              />
+            </label>
+            <label>
+              Course
+              <input
+                required
+                maxLength={80}
+                list="courses"
+                value={draft.course}
+                onChange={(e) => setDraft({ ...draft, course: e.target.value })}
+                placeholder="e.g. CS 4200"
+              />
+              <datalist id="courses">
+                {courses.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </label>
+            <label>
+              Due date
+              <input
+                required
+                type="date"
+                value={draft.due}
+                onChange={(e) => setDraft({ ...draft, due: e.target.value })}
+              />
+            </label>
+            <label>
+              Total estimated hours
+              <input
+                required
+                type="number"
+                min="0.25"
+                max="1000"
+                step="0.25"
+                value={draft.hours}
+                onChange={(e) =>
+                  setDraft({ ...draft, hours: e.target.valueAsNumber })
+                }
+              />
+            </label>
+            <label>
+              Grade weight (%)
+              <input
+                required
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                value={draft.weight}
+                onChange={(e) =>
+                  setDraft({ ...draft, weight: e.target.valueAsNumber })
+                }
+              />
+            </label>
+            <label>
+              Difficulty
+              <select
+                value={draft.difficulty}
+                onChange={(e) =>
+                  setDraft({ ...draft, difficulty: Number(e.target.value) })
+                }
+              >
+                {[
+                  "Very easy",
+                  "Easy",
+                  "Moderate",
+                  "Challenging",
+                  "Very challenging",
+                ].map((label, i) => (
+                  <option value={i + 1} key={label}>
+                    {i + 1} — {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Progress (%)
+              <input
+                required
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={draft.progress}
+                onChange={(e) =>
+                  setDraft({ ...draft, progress: e.target.valueAsNumber })
+                }
+              />
+            </label>
+          </div>
+          {(error || saveError) && (
+            <p role="alert" className="error-message">
+              {error || saveError}
+            </p>
+          )}
+          <div className="mt-7 flex justify-end gap-3">
+            <button type="button" className="secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button className="primary">
+              {busy ? "Saving…" : "Save assignment"}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </dialog>
+  );
+}
