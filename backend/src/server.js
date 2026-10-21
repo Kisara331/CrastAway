@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { createPlanningProvider } from "./planning.js";
 import { createApp } from "./app.js";
 import { createUserVerifier } from "./auth.js";
 import { createStudyAssistant } from "./assistant.js";
@@ -26,6 +27,10 @@ try {
     db: pool,
     verifyUser,
     assistant,
+    planningProvider: createPlanningProvider({
+      key: process.env.OPENAI_API_KEY,
+      model: process.env.OPENAI_MODEL,
+    }),
     origins: process.env.CORS_ORIGIN,
   });
   const server = app.listen(port, () =>

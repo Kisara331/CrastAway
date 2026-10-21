@@ -22,3 +22,19 @@ Create IDs with `crypto.randomUUID()`. Ownership is never accepted from the clie
 
 `npm test` runs PostgreSQL-based isolation/migration tests via PGlite, plus
 provider-adapter and validation tests. No live secrets or database are required.
+
+## Structured planning and checklists
+
+- `GET /api/planner/status`: whether the structured provider is configured.
+- `POST /api/planner`: body `{ operation: "plan" | "breakdown", minutes,
+  sessionMinutes, breakMinutes, goals, today, consent: true, assignmentId? }`.
+  Available minutes: 15–480; sessions: 10–120; breaks: 0–30; goals: up to 1500 characters.
+  Breakdowns require an active owned assignment ID. Returns
+  `{ source: "ai", operation, result }`. See `src/planning.js` for result schemas.
+- `GET /api/assignments/:id/subtasks`: get the owned assignment's checklist.
+- `PUT /api/assignments/:id/subtasks`: explicitly replace its checklist with an
+  array of up to 20 `{ title, minutes, done }` objects; an empty array clears it.
+
+Foreign and legacy IDs return 404. Unknown request fields, invalid numbers,
+missing consent and malformed output are rejected. Checklist writes do not
+overwrite assignment details or progress. Migration 002 is applied on startup.

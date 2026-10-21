@@ -1,3 +1,4 @@
+import { addPlanningRoutes } from "./planning-routes.js";
 import express from "express";
 import cors from "cors";
 import { requireAuth } from "./auth.js";
@@ -21,6 +22,7 @@ export function createApp({
   db,
   verifyUser,
   assistant = null,
+  planningProvider = null,
   origins = "http://localhost:5173",
 }) {
   const app = express();
@@ -40,6 +42,7 @@ export function createApp({
     }
   });
   app.use("/api", requireAuth(verifyUser), express.json({ limit: "16kb" }));
+  addPlanningRoutes(app, db, planningProvider);
   app.get("/api/assignments", async (req, res) => {
     const result = await db.query(
       `SELECT ${selectFields} FROM assignments WHERE user_id=$1 ORDER BY due, created_at`,
@@ -60,12 +63,9 @@ export function createApp({
       res.status(201).json(result.rows[0]);
     } catch (err) {
       if (err.code === "23505")
-        return res
-          .status(409)
-          .json({
-            error:
-              "This assignment ID is unavailable. Create a new assignment.",
-          });
+        return res.status(409).json({
+          error: "This assignment ID is unavailable. Create a new assignment.",
+        });
       next(err);
     }
   });
@@ -103,12 +103,10 @@ export function createApp({
   );
   app.post("/api/assistant", async (req, res) => {
     if (!assistant)
-      return res
-        .status(503)
-        .json({
-          error:
-            "The AI assistant is not available yet. You can still use your daily study plan.",
-        });
+      return res.status(503).json({
+        error:
+          "The AI assistant is not available yet. You can still use your daily study plan.",
+      });
     const { question, minutes, today, consent } = req.body || {};
     if (
       consent !== true ||
@@ -120,12 +118,10 @@ export function createApp({
       minutes > 480 ||
       !validDate(today)
     ) {
-      return res
-        .status(400)
-        .json({
-          error:
-            "Add a question, choose 15–480 minutes, and agree to share your assignment details.",
-        });
+      return res.status(400).json({
+        error:
+          "Add a question, choose 15–480 minutes, and agree to share your assignment details.",
+      });
     }
     const { rows } = await db.query(
       `SELECT title, course, to_char(due, 'YYYY-MM-DD') AS due, hours, difficulty, weight, progress
@@ -133,12 +129,10 @@ export function createApp({
       [req.userId],
     );
     if (rows.length > 50)
-      return res
-        .status(400)
-        .json({
-          error:
-            "The assistant supports up to 50 active assignments. Complete or remove older tasks first.",
-        });
+      return res.status(400).json({
+        error:
+          "The assistant supports up to 50 active assignments. Complete or remove older tasks first.",
+      });
     const usage = await db.query(
       `INSERT INTO assistant_usage (user_id, requests) VALUES ($1, 1)
        ON CONFLICT (user_id, usage_date) DO UPDATE SET requests=assistant_usage.requests+1
@@ -146,12 +140,10 @@ export function createApp({
       [req.userId],
     );
     if (!usage.rows.length)
-      return res
-        .status(429)
-        .json({
-          error:
-            "You have used today’s 20 AI requests. Your daily study plan is still available.",
-        });
+      return res.status(429).json({
+        error:
+          "You have used today’s 20 AI requests. Your daily study plan is still available.",
+      });
     try {
       res.json({
         answer: await assistant({
@@ -162,12 +154,10 @@ export function createApp({
         }),
       });
     } catch {
-      res
-        .status(502)
-        .json({
-          error:
-            "The AI assistant could not respond. Try again later or use your daily study plan.",
-        });
+      res.status(502).json({
+        error:
+          "The AI assistant could not respond. Try again later or use your daily study plan.",
+      });
     }
   });
   app.use("/api", (_req, res) => res.status(404).json({ error: "Not found." }));

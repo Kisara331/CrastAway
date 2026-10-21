@@ -30,4 +30,10 @@ export async function initializeDatabase(db = pool) {
       "utf8",
     ),
   );
+  await db.query(
+    await readFile(
+      new URL("../migrations/002_planning.sql", import.meta.url),
+      "utf8",
+    ),
+  );
 }
