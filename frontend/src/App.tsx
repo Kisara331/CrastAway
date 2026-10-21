@@ -12,7 +12,10 @@ import { assignmentApi } from "./api";
 import { useAuth } from "./auth/AuthProvider";
 import { supabase } from "./auth/supabase";
 import AssignmentForm from "./components/AssignmentForm";
-import StudyAssistant from "./components/StudyAssistant";
+import PlannerPage from "./components/PlannerPage";
+import AccountPage from "./components/AccountPage";
+import { NavLink, Link, useLocation } from "react-router-dom";
+import { priority } from "./planner";
 
 const hoursLabel = (hours: number) => `${Number(hours.toFixed(1))}h`;
 const emptyAssignment = (): Assignment => ({
@@ -28,6 +31,10 @@ const emptyAssignment = (): Assignment => ({
 
 export default function App() {
   const { session } = useAuth();
+  const page = useLocation().pathname;
+  const [urgency, setUrgency] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [firstCourse, setFirstCourse] = useState("");
   const [logoutError, setLogoutError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -97,6 +104,17 @@ export default function App() {
     assignments.filter(
       (a) =>
         (!course || a.course === course) &&
+        (!urgency ||
+          (urgency === "overdue"
+            ? daysUntil(a.due, now) < 0
+            : daysUntil(a.due, now) >= 0 &&
+              daysUntil(a.due, now) <= Number(urgency))) &&
+        (!priorityFilter ||
+          (priorityFilter === "high"
+            ? priority(a, now) >= 60
+            : priorityFilter === "medium"
+              ? priority(a, now) >= 30 && priority(a, now) < 60
+              : priority(a, now) < 30)) &&
         (filter === "all" ||
           (filter === "done" ? a.progress === 100 : a.progress < 100)) &&
         `${a.title} ${a.course}`.toLowerCase().includes(search.toLowerCase()),
@@ -149,53 +167,79 @@ export default function App() {
       <a className="skip-link" href="#main">
         Skip to assignments
       </a>
-      <header className="app-header">
-        <div className="header-inner">
-          <a href="/dashboard" className="brand">
-            <span className="brand-mark">✓</span>
-            <span>Smart Assignment Planner</span>
-          </a>
-          <nav aria-label="Workspace" className="header-actions">
-            <a href="#assignments" className="text-link">
-              Assignments
-            </a>
-            <a href="#assistant" className="text-link">
-              Study Assistant
-            </a>
-            <button
-              className="secondary"
-              disabled={loggingOut || busy}
-              onClick={logout}
+      <aside className="workspace-sidebar">
+        <Link to="/dashboard" className="brand">
+          <span className="brand-mark">✓</span>
+          <span>
+            Smart Assignment
+            <br />
+            Planner
+          </span>
+        </Link>
+        <p className="eyebrow mt-10 hidden lg:block">YOUR WORKSPACE</p>
+        <nav aria-label="Workspace" className="workspace-nav">
+          {[
+            ["/dashboard", "Dashboard", "◫"],
+            ["/assignments", "Assignments", "☑"],
+            ["/planner", "AI Study Planner", "✧"],
+            ["/settings", "Account Settings", "⚙"],
+          ].map(([path, label, icon]) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                isActive ? "nav-item active" : "nav-item"
+              }
             >
-              {loggingOut ? "Logging out…" : "Log out"}
-            </button>
-          </nav>
-        </div>
-      </header>
-      <main id="main" className="mx-auto max-w-7xl px-5 py-9 lg:px-10 lg:py-12">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <p className="eyebrow">
-              {session?.user.user_metadata.full_name
-                ? `WELCOME, ${String(session.user.user_metadata.full_name).split(" ")[0].toUpperCase()}`
-                : "YOUR PERSONAL WORKSPACE"}
-            </p>
-            <h1>
-              Less overwhelm.
-              <br className="sm:hidden" /> More progress.
-            </h1>
-            <p className="mt-3 text-stone-500">
-              A clear place to start, and a plan to keep moving.
-            </p>
-          </div>
+              <span aria-hidden="true">{icon}</span>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <p className="hidden text-xs leading-6 text-stone-500 lg:block">
+            One task at a time.
+            <br />
+            Make room for your next small win.
+          </p>
           <button
-            className="primary"
-            disabled={!!readError || loading || busy}
-            onClick={() => setEditing(emptyAssignment())}
+            className="secondary mt-4"
+            disabled={loggingOut || busy}
+            onClick={logout}
           >
-            ＋ Add assignment
+            {loggingOut ? "Logging out…" : "Log out"}
           </button>
         </div>
+      </aside>
+      <main id="main" className="workspace-main">
+        {(page === "/dashboard" || page === "/assignments") && (
+          <>
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+              <div>
+                <p className="eyebrow">
+                  {session?.user.user_metadata.full_name
+                    ? `WELCOME, ${String(session.user.user_metadata.full_name).split(" ")[0].toUpperCase()}`
+                    : "YOUR PERSONAL WORKSPACE"}
+                </p>
+                <h1>
+                  {page === "/assignments"
+                    ? "Your semester, organized."
+                    : `Good ${now.getHours() < 12 ? "morning" : now.getHours() < 17 ? "afternoon" : "evening"}${session?.user.user_metadata.full_name ? ", " + String(session.user.user_metadata.full_name).trim().split(" ")[0] : ""}.`}
+                </h1>
+                <p className="mt-3 text-stone-500">
+                  A clear place to start, and a plan to keep moving.
+                </p>
+              </div>
+              <button
+                className="primary"
+                disabled={!!readError || loading || busy}
+                onClick={() => setEditing(emptyAssignment())}
+              >
+                ＋ Add assignment
+              </button>
+            </div>
+          </>
+        )}
         {loading && (
           <p role="status" className="mb-5">
             Loading your assignments…
@@ -222,236 +266,345 @@ export default function App() {
             {logoutError}
           </p>
         )}
-        <div className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            ["Active assignments", active.length],
-            [
-              "Due within 7 days",
-              active.filter(
-                (a) => daysUntil(a.due, now) >= 0 && daysUntil(a.due, now) <= 7,
-              ).length,
-            ],
-            [
-              "Work remaining",
-              hoursLabel(active.reduce((sum, a) => sum + remainingHours(a), 0)),
-            ],
-            ["Completed", assignments.filter((a) => a.progress === 100).length],
-          ].map(([label, value]) => (
-            <section className="stat" key={label}>
-              <p className="text-xs font-medium text-stone-500">{label}</p>
-              <p className="mt-3 text-3xl font-semibold tracking-tight">
-                {value}
-              </p>
-            </section>
-          ))}
-        </div>
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
-          <div className="min-w-0">
-            <section className="focus-card">
-              <p className="text-xs font-semibold tracking-widest text-emerald-200">
-                YOUR NEXT BEST STEP
-              </p>
-              <h2 className="mt-4 text-2xl text-white">
-                {next?.title ||
-                  (assignments.length
-                    ? "You’re all caught up."
-                    : "Start with one assignment.")}
-              </h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-emerald-50/80">
-                {next
-                  ? `${next.course} · ${dueLabel(next.due, now)} · ${hoursLabel(remainingHours(next))} remaining. Suggested using deadline urgency, grade weight (${next.weight}%), difficulty (${next.difficulty}/5), and remaining work.`
-                  : assignments.length
-                    ? "All your assignments are complete. Take a breather, or add what’s coming next."
-                    : "Add a deadline and a time estimate. We’ll help you decide what deserves your attention first."}
-              </p>
-              <button
-                className="mt-5 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-green-950 disabled:opacity-50"
-                disabled={!!readError || loading || busy}
-                onClick={() => setEditing(next || emptyAssignment())}
-              >
-                {next ? "Update progress ↗" : "Add your first task ↗"}
-              </button>
-            </section>
-            <section id="assignments" className="panel mt-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2>Your assignments</h2>
-                <span className="text-xs text-stone-500">
-                  Priority order · most urgent first
-                </span>
-              </div>
-              <div className="my-5 grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-                <input
-                  aria-label="Search assignments"
-                  placeholder="Search assignments…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <select
-                  aria-label="Filter by course"
-                  value={course}
-                  onChange={(e) => setCourse(e.target.value)}
-                >
-                  <option value="">All courses</option>
-                  {courses.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter by status"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  <option value="active">Active</option>
-                  <option value="done">Completed</option>
-                  <option value="all">All statuses</option>
-                </select>
-              </div>
-              {!shown.length && (
-                <div className="rounded-xl border border-dashed border-stone-300 px-5 py-12 text-center">
-                  <p className="font-semibold">
-                    {assignments.length
-                      ? "No assignments match this view."
-                      : "Your semester starts here."}
-                  </p>
-                  <p className="mt-2 text-sm text-stone-500">
-                    {assignments.length
-                      ? "Try another course, status, or search."
-                      : "Add your first assignment to build your study plan."}
-                  </p>
-                </div>
-              )}
-              <div className="divide-y divide-stone-100">
-                {shown.map((a) => (
-                  <article key={a.id} className="py-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                          {a.course}
-                        </p>
-                        <h3 className="break-words font-semibold">{a.title}</h3>
-                      </div>
-                      <span
-                        className={`badge ${a.progress === 100 ? "complete" : daysUntil(a.due, now) <= 1 ? "urgent" : ""}`}
-                      >
-                        {a.progress === 100
-                          ? "Completed"
-                          : dueLabel(a.due, now)}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-500">
-                      <span>
-                        Due{" "}
-                        {new Date(`${a.due}T00:00:00`).toLocaleDateString(
-                          undefined,
-                          { month: "short", day: "numeric", year: "numeric" },
-                        )}
-                      </span>
-                      <span>{hoursLabel(remainingHours(a))} left</span>
-                      <span>Difficulty {a.difficulty}/5</span>
-                      <span>{a.weight}% of grade</span>
-                    </div>
-                    <div className="mt-4 flex items-center gap-3">
-                      <progress
-                        className="h-1.5 flex-1"
-                        value={a.progress}
-                        max="100"
-                        aria-label={`${a.title} progress`}
-                      />
-                      <span className="text-xs text-stone-500">
-                        {a.progress}%
-                      </span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
-                      <button
-                        className="text-emerald-800"
-                        disabled={busy || loading}
-                        onClick={() => setEditing(a)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="text-emerald-800"
-                        disabled={busy || loading}
-                        onClick={() => {
-                          void save({
-                            ...a,
-                            progress: a.progress === 100 ? 0 : 100,
-                          });
-                        }}
-                      >
-                        {a.progress === 100 ? "Reopen" : "Mark complete"}
-                      </button>
-                      <button
-                        className="text-stone-500"
-                        disabled={busy || loading}
-                        onClick={() => {
-                          void remove(a);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          </div>
-          <aside className="panel study-plan">
-            <p className="eyebrow">YOUR DAILY PLAN</p>
-            <h2>Today’s study plan</h2>
-            <p className="mt-2 text-sm leading-6 text-stone-500">
-              Choose the time you have. Start at the top and work your way down.
-            </p>
-            <label className="mt-5">
-              Available study time
-              <select
-                value={budget}
-                onChange={(e) => setBudget(Number(e.target.value))}
-              >
-                {[0.5, 1, 1.5, 2, 3, 4, 6, 8].map((h) => (
-                  <option value={h} key={h}>
-                    {h} {h === 1 ? "hour" : "hours"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <ol className="mt-6 space-y-5">
-              {plan.map(({ assignment: a, hours }, i) => (
-                <li className="flex gap-3" key={a.id}>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-800">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold">
-                      {a.title}
-                    </p>
-                    <p className="mt-1 text-xs text-stone-500">
-                      {a.course} · {Math.round(hours * 60)} min
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            {!plan.length && (
-              <p className="mt-6 text-sm text-stone-500">
-                Your plan will appear when you have active assignments.
-              </p>
-            )}
-            <div className="mt-6 border-t border-stone-200 pt-4 text-xs leading-5 text-stone-500">
-              {plan.length > 0 && (
-                <p className="mb-2 font-semibold text-stone-700">
-                  {hoursLabel(plan.reduce((sum, item) => sum + item.hours, 0))}{" "}
-                  planned of {hoursLabel(budget)} available
+        {(page === "/dashboard" || page === "/assignments") && (
+          <>
+            {!loading && !readError && !assignments.length && (
+              <section className="panel mb-6">
+                <p className="eyebrow">WELCOME · START SMALL</p>
+                <h2>Let’s make your first plan.</h2>
+                <p className="mt-2 text-sm leading-6 text-stone-500">
+                  Keep your deadlines in one place and turn your available time
+                  into a realistic plan. Start with one course and one
+                  assignment.
                 </p>
+                <div className="mt-4 flex flex-wrap items-end gap-3">
+                  <label className="max-w-sm flex-1">
+                    Your first course
+                    <input
+                      maxLength={80}
+                      value={firstCourse}
+                      onChange={(e) => setFirstCourse(e.target.value)}
+                      placeholder="e.g. CS 4800"
+                    />
+                  </label>
+                  <button
+                    className="primary"
+                    disabled={busy || !firstCourse.trim()}
+                    onClick={() =>
+                      setEditing({
+                        ...emptyAssignment(),
+                        course: firstCourse.trim(),
+                      })
+                    }
+                  >
+                    Add your first assignment
+                  </button>
+                </div>
+                <p className="mt-4 text-xs text-stone-500">
+                  Then open AI Study Planner, choose your available time, and
+                  generate your first plan. Your course is saved with its first
+                  assignment.
+                </p>
+              </section>
+            )}
+            {page === "/dashboard" && (
+              <div className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {[
+                  ["Active assignments", active.length],
+                  [
+                    "Due within 7 days",
+                    active.filter(
+                      (a) =>
+                        daysUntil(a.due, now) >= 0 &&
+                        daysUntil(a.due, now) <= 7,
+                    ).length,
+                  ],
+                  [
+                    "Work remaining",
+                    hoursLabel(
+                      active.reduce((sum, a) => sum + remainingHours(a), 0),
+                    ),
+                  ],
+                  [
+                    "Completed",
+                    assignments.filter((a) => a.progress === 100).length,
+                  ],
+                ].map(([label, value]) => (
+                  <section className="stat" key={label}>
+                    <p className="text-xs font-medium text-stone-500">
+                      {label}
+                    </p>
+                    <p className="mt-3 text-3xl font-semibold tracking-tight">
+                      {value}
+                    </p>
+                  </section>
+                ))}
+              </div>
+            )}
+            <div
+              className={
+                page === "/dashboard"
+                  ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]"
+                  : "max-w-5xl"
+              }
+            >
+              <div className="min-w-0">
+                {page === "/dashboard" && (
+                  <section className="focus-card">
+                    <p className="text-xs font-semibold tracking-widest text-emerald-200">
+                      WHAT SHOULD I WORK ON NEXT? · RULE-BASED
+                    </p>
+                    <h2 className="mt-4 text-2xl text-white">
+                      {next?.title ||
+                        (assignments.length
+                          ? "You’re all caught up."
+                          : "Start with one assignment.")}
+                    </h2>
+                    <p className="mt-3 max-w-xl text-sm leading-6 text-emerald-50/80">
+                      {next
+                        ? `${next.course} · ${dueLabel(next.due, now)} · ${hoursLabel(remainingHours(next))} remaining. Suggested using deadline urgency, grade weight (${next.weight}%), difficulty (${next.difficulty}/5), and remaining work.`
+                        : assignments.length
+                          ? "All your assignments are complete. Take a breather, or add what’s coming next."
+                          : "Add a deadline and a time estimate. We’ll help you decide what deserves your attention first."}
+                    </p>
+                    <button
+                      className="mt-5 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-green-950 disabled:opacity-50"
+                      disabled={!!readError || loading || busy}
+                      onClick={() => setEditing(next || emptyAssignment())}
+                    >
+                      {next ? "Update progress ↗" : "Add your first task ↗"}
+                    </button>
+                  </section>
+                )}
+                <section id="assignments" className="panel mt-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2>Your assignments</h2>
+                    <span className="text-xs text-stone-500">
+                      Priority order · most urgent first
+                    </span>
+                  </div>
+                  <div className="my-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <input
+                      aria-label="Search assignments"
+                      placeholder="Search assignments…"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                    <select
+                      aria-label="Filter by course"
+                      value={course}
+                      onChange={(e) => setCourse(e.target.value)}
+                    >
+                      <option value="">All courses</option>
+                      {courses.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Filter by status"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    >
+                      <option value="active">Active</option>
+                      <option value="done">Completed</option>
+                      <option value="all">All statuses</option>
+                    </select>
+                  </div>
+                  <div className="mb-5 flex flex-wrap gap-3">
+                    <label className="flex-1">
+                      Due date / urgency
+                      <select
+                        aria-label="Filter by urgency"
+                        value={urgency}
+                        onChange={(e) => setUrgency(e.target.value)}
+                      >
+                        <option value="">Any deadline</option>
+                        <option value="overdue">Overdue</option>
+                        <option value="0">Due today</option>
+                        <option value="7">Next 7 days</option>
+                        <option value="30">Next 30 days</option>
+                      </select>
+                    </label>
+                    <label className="flex-1">
+                      Priority
+                      <select
+                        aria-label="Filter by priority"
+                        value={priorityFilter}
+                        onChange={(e) => setPriorityFilter(e.target.value)}
+                      >
+                        <option value="">All priorities</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                      </select>
+                    </label>
+                  </div>
+                  {!shown.length && (
+                    <div className="rounded-xl border border-dashed border-stone-300 px-5 py-12 text-center">
+                      <p className="font-semibold">
+                        {assignments.length
+                          ? "No assignments match this view."
+                          : "Your semester starts here."}
+                      </p>
+                      <p className="mt-2 text-sm text-stone-500">
+                        {assignments.length
+                          ? "Try another course, status, or search."
+                          : "Add your first assignment to build your study plan."}
+                      </p>
+                    </div>
+                  )}
+                  <div className="divide-y divide-stone-100">
+                    {shown.map((a) => (
+                      <article key={a.id} className="assignment-card">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                              {a.course}
+                            </p>
+                            <h3 className="break-words font-semibold">
+                              {a.title}
+                            </h3>
+                          </div>
+                          <span
+                            className={`badge ${a.progress === 100 ? "complete" : daysUntil(a.due, now) <= 1 ? "urgent" : ""}`}
+                          >
+                            {a.progress === 100
+                              ? "Completed"
+                              : dueLabel(a.due, now)}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-500">
+                          <span>
+                            Due{" "}
+                            {new Date(`${a.due}T00:00:00`).toLocaleDateString(
+                              undefined,
+                              {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              },
+                            )}
+                          </span>
+                          <span>{hoursLabel(remainingHours(a))} left</span>
+                          <span>Difficulty {a.difficulty}/5</span>
+                          <span>{a.weight}% of grade</span>
+                        </div>
+                        <div className="mt-4 flex items-center gap-3">
+                          <progress
+                            className="h-1.5 flex-1"
+                            value={a.progress}
+                            max="100"
+                            aria-label={`${a.title} progress`}
+                          />
+                          <span className="text-xs text-stone-500">
+                            {a.progress}%
+                          </span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
+                          <button
+                            className="text-emerald-800"
+                            disabled={busy || loading}
+                            onClick={() => setEditing(a)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="text-emerald-800"
+                            disabled={busy || loading}
+                            onClick={() => {
+                              void save({
+                                ...a,
+                                progress: a.progress === 100 ? 0 : 100,
+                              });
+                            }}
+                          >
+                            {a.progress === 100 ? "Reopen" : "Mark complete"}
+                          </button>
+                          <button
+                            className="text-stone-500"
+                            disabled={busy || loading}
+                            onClick={() => {
+                              void remove(a);
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              </div>
+              {page === "/dashboard" && (
+                <aside className="panel study-plan">
+                  <p className="eyebrow">RULE-BASED DAILY PLAN</p>
+                  <h2>Today’s study plan</h2>
+                  <p className="mt-2 text-sm leading-6 text-stone-500">
+                    Choose the time you have. Start at the top and work your way
+                    down.
+                  </p>
+                  <label className="mt-5">
+                    Available study time
+                    <select
+                      value={budget}
+                      onChange={(e) => setBudget(Number(e.target.value))}
+                    >
+                      {[0.5, 1, 1.5, 2, 3, 4, 6, 8].map((h) => (
+                        <option value={h} key={h}>
+                          {h} {h === 1 ? "hour" : "hours"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <ol className="mt-6 space-y-5">
+                    {plan.map(({ assignment: a, hours }, i) => (
+                      <li className="flex gap-3" key={a.id}>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-800">
+                          {i + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-semibold">
+                            {a.title}
+                          </p>
+                          <p className="mt-1 text-xs text-stone-500">
+                            {a.course} · {Math.round(hours * 60)} min
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  {!plan.length && (
+                    <p className="mt-6 text-sm text-stone-500">
+                      Your plan will appear when you have active assignments.
+                    </p>
+                  )}
+                  <div className="mt-6 border-t border-stone-200 pt-4 text-xs leading-5 text-stone-500">
+                    {plan.length > 0 && (
+                      <p className="mb-2 font-semibold text-stone-700">
+                        {hoursLabel(
+                          plan.reduce((sum, item) => sum + item.hours, 0),
+                        )}{" "}
+                        planned of {hoursLabel(budget)} available
+                      </p>
+                    )}
+                    This rule-based plan uses your deadlines and workload.
+                    Progress updates when you edit or complete an assignment.
+                  </div>
+                  <Link to="/planner" className="text-link mt-5 inline-block">
+                    Build a personalized AI plan →
+                  </Link>
+                </aside>
               )}
-              This automatic plan uses your deadlines and workload. Progress
-              updates when you edit or complete an assignment.
             </div>
-          </aside>
-        </div>
-        <div className="mt-6">
-          <StudyAssistant minutes={Math.round(budget * 60)} />
-        </div>
+          </>
+        )}
+        {page === "/planner" && (
+          <PlannerPage
+            assignments={assignments}
+            disabled={loading || !!readError}
+          />
+        )}
+        {page === "/settings" && <AccountPage />}
         <footer className="mt-8 flex flex-wrap justify-between gap-3 text-xs text-stone-500">
           <p>Built for your next small win.</p>
           <p>

@@ -32,6 +32,7 @@ const token = () =>
 async function mockServices(page: Page) {
   const calls: { path: string; body: any }[] = [];
   let records: any[] = [];
+  const subtasks: Record<string, any[]> = {};
   await page.route("https://auth.example.test/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON();
@@ -55,6 +56,42 @@ async function mockServices(page: Page) {
     const req = route.request();
     expect(req.headers().authorization).toMatch(/^Bearer /);
     const path = new URL(req.url()).pathname;
+    if (path.endsWith("/subtasks")) {
+      if (req.method() === "PUT") subtasks[path] = req.postDataJSON();
+      return route.fulfill({ json: subtasks[path] || [] });
+    }
+    if (path === "/api/planner/status")
+      return route.fulfill({ json: { available: true } });
+    if (path === "/api/planner") {
+      const body = req.postDataJSON();
+      return route.fulfill({
+        json: {
+          source: "ai",
+          operation: body.operation,
+          result:
+            body.operation === "breakdown"
+              ? {
+                  tasks: [
+                    { title: "Create an outline", minutes: 15, done: false },
+                  ],
+                  advice: "Review your outline",
+                }
+              : {
+                  summary: "Start with your essay",
+                  blocks: [
+                    {
+                      kind: "study",
+                      assignmentId: records[0].id,
+                      minutes: 25,
+                      reason: "Spend 25 minutes outlining your assignment.",
+                    },
+                  ],
+                  warnings: [],
+                  tips: ["Take a short break afterward."],
+                },
+        },
+      });
+    }
     if (path === "/api/assistant/status")
       return route.fulfill({ json: { available: true } });
     if (path === "/api/assistant")
@@ -161,18 +198,52 @@ test("session persists, assignments remain functional, AI is opt-in, logout clea
   await page.getByRole("button", { name: "Reopen" }).click();
   await page.getByLabel("Filter by status").selectOption("active");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await dialog.getByText("More options", { exact: true }).click();
   await dialog.getByLabel("Progress (%)").fill("25");
   await dialog.getByRole("button", { name: "Save assignment" }).click();
   await expect(page.getByText("25%", { exact: true })).toBeVisible();
-  await page.getByLabel("Your question").fill("Help me get started.");
+  await page.getByRole("link", { name: "AI Study Planner" }).click();
+  await page.getByLabel("Study goals (optional)").fill("Help me get started.");
   await expect(
-    page.getByRole("button", { name: "Ask Study Assistant" }),
+    page.getByRole("button", { name: "Generate AI plan" }),
   ).toBeDisabled();
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Ask Study Assistant" }).click();
-  await expect(
-    page.getByText("Spend 25 minutes", { exact: false }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Generate AI plan" }).click();
+  await expect(page.getByText("AI-generated", { exact: true })).toBeVisible();
+  await page
+    .getByLabel("Assignment to break down")
+    .selectOption({ label: "Algorithms homework · CS 4800" });
+  await page
+    .getByRole("button", { name: "Break this assignment into smaller tasks" })
+    .click();
+  await page
+    .getByLabel("Task 1", { exact: true })
+    .fill("Read the rubric and outline");
+  await page.getByRole("button", { name: "Save tasks", exact: true }).click();
+  await expect(page.getByText("Tasks saved.", { exact: false })).toBeVisible();
+  await page.reload();
+  await page
+    .getByLabel("Assignment to break down")
+    .selectOption({ label: "Algorithms homework · CS 4800" });
+  await expect(page.getByLabel("Task 1", { exact: true })).toHaveValue(
+    "Read the rubric and outline",
+  );
+  await page.screenshot({
+    path: "test-results/planner-desktop.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: "test-results/planner-mobile.png",
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page.screenshot({
     path: "test-results/dashboard-desktop.png",
     fullPage: true,
@@ -244,7 +315,10 @@ test("invalid login is friendly and expired API credentials clear the workspace"
   await page.route("**/auth/v1/token**", (route) =>
     route.fulfill({
       status: 400,
-      json: { error_code: "invalid_credentials", msg: "Invalid login credentials" },
+      json: {
+        error_code: "invalid_credentials",
+        msg: "Invalid login credentials",
+      },
     }),
   );
   await page.goto("/login");
@@ -271,7 +345,7 @@ test("database load failures offer retry and AI unavailability is explicit", asy
   await page.route("**/api/assignments", (route) =>
     route.fulfill({ status: 503, json: { error: "Please try again later." } }),
   );
-  await page.route("**/api/assistant/status", (route) =>
+  await page.route("**/api/planner/status", (route) =>
     route.fulfill({ json: { available: false } }),
   );
   await login(page);
@@ -286,12 +360,84 @@ test("database load failures offer retry and AI unavailability is explicit", asy
   await expect(
     page.getByRole("button", { name: "＋ Add assignment" }),
   ).toBeEnabled();
+  await page.getByRole("link", { name: "AI Study Planner" }).click();
   await expect(
     page.getByText("The AI assistant is currently unavailable.", {
       exact: false,
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Ask Study Assistant" }),
+    page.getByRole("button", { name: "Generate AI plan" }),
   ).toBeDisabled();
+});
+
+test("onboarding, dedicated assignment filters and account settings work on tablet", async ({
+  page,
+}) => {
+  const calls = await mockServices(page);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await login(page);
+  await page.getByLabel("Your first course").fill("CS 4800");
+  await page
+    .getByRole("button", { name: "Add your first assignment", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Course", { exact: true })).toHaveValue(
+    "CS 4800",
+  );
+  await expect(
+    dialog.getByLabel("Difficulty", { exact: true }),
+  ).not.toBeVisible();
+  await dialog.getByLabel("Assignment title").fill("Research project");
+  const today = new Date();
+  const localDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+  await dialog.getByLabel("Due date").fill(localDate);
+  await dialog.getByRole("button", { name: "Save assignment" }).click();
+  await page.getByRole("link", { name: "Assignments", exact: true }).click();
+  await page.getByLabel("Filter by priority").selectOption("low");
+  await expect(page.getByText("No assignments match this view.")).toBeVisible();
+  await page.getByLabel("Filter by priority").selectOption("high");
+  await page.getByLabel("Filter by urgency").selectOption("0");
+  await expect(
+    page.getByRole("heading", { name: "Research project", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Search assignments").fill("unknown");
+  await expect(page.getByText("No assignments match this view.")).toBeVisible();
+  await page.getByLabel("Search assignments").fill("");
+  await page.screenshot({
+    path: "test-results/assignments-tablet.png",
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("link", { name: "Account Settings" }).click();
+  await page.getByLabel("Full name").fill("Alex Updated");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Your name has been updated.")).toBeVisible();
+  expect(
+    calls.find((c) => c.path.endsWith("/user") && c.body?.data)?.body.data
+      .full_name,
+  ).toBe("Alex Updated");
+  await page.getByRole("link", { name: "AI Study Planner" }).click();
+  await page.route("**/api/planner", (route) =>
+    route.fulfill({
+      status: 502,
+      json: { error: "AI could not produce a valid result." },
+    }),
+  );
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Generate AI plan" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "AI could not produce a valid result",
+  );
+  await expect(
+    page.getByText("Rule-based fallback", { exact: true }),
+  ).toBeVisible();
 });

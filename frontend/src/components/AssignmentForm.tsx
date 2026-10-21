@@ -118,55 +118,62 @@ export default function AssignmentForm({
                 }
               />
             </label>
-            <label>
-              Grade weight (%)
-              <input
-                required
-                type="number"
-                min="0"
-                max="100"
-                step="0.1"
-                value={draft.weight}
-                onChange={(e) =>
-                  setDraft({ ...draft, weight: e.target.valueAsNumber })
-                }
-              />
-            </label>
-            <label>
-              Difficulty
-              <select
-                value={draft.difficulty}
-                onChange={(e) =>
-                  setDraft({ ...draft, difficulty: Number(e.target.value) })
-                }
-              >
-                {[
-                  "Very easy",
-                  "Easy",
-                  "Moderate",
-                  "Challenging",
-                  "Very challenging",
-                ].map((label, i) => (
-                  <option value={i + 1} key={label}>
-                    {i + 1} — {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Progress (%)
-              <input
-                required
-                type="number"
-                min="0"
-                max="100"
-                step="1"
-                value={draft.progress}
-                onChange={(e) =>
-                  setDraft({ ...draft, progress: e.target.valueAsNumber })
-                }
-              />
-            </label>
+            <details className="sm:col-span-2">
+              <summary className="text-link cursor-pointer">
+                More options
+              </summary>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label>
+                  Grade weight (%)
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    value={draft.weight}
+                    onChange={(e) =>
+                      setDraft({ ...draft, weight: e.target.valueAsNumber })
+                    }
+                  />
+                </label>
+                <label>
+                  Difficulty
+                  <select
+                    value={draft.difficulty}
+                    onChange={(e) =>
+                      setDraft({ ...draft, difficulty: Number(e.target.value) })
+                    }
+                  >
+                    {[
+                      "Very easy",
+                      "Easy",
+                      "Moderate",
+                      "Challenging",
+                      "Very challenging",
+                    ].map((label, i) => (
+                      <option value={i + 1} key={label}>
+                        {i + 1} — {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Progress (%)
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={draft.progress}
+                    onChange={(e) =>
+                      setDraft({ ...draft, progress: e.target.valueAsNumber })
+                    }
+                  />
+                </label>
+              </div>
+            </details>
           </div>
           {(error || saveError) && (
             <p role="alert" className="error-message">

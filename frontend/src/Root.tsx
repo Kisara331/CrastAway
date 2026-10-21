@@ -7,7 +7,8 @@ import {
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import AuthPage from "./auth/AuthPage";
-import App from "./App";
+import { lazy, Suspense } from "react";
+const App = lazy(() => import("./App"));
 
 function Pages() {
   const { session, loading } = useAuth();
@@ -35,16 +36,27 @@ function Pages() {
         path="/reset-password"
         element={<AuthPage key="reset" mode="reset" />}
       />
-      <Route
-        path="/dashboard"
-        element={
-          session ? (
-            <App key={session.user.id} />
-          ) : (
-            <Navigate to={`/login${location.hash}`} replace />
-          )
-        }
-      />
+      {["/dashboard", "/assignments", "/planner", "/settings"].map((path) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            session ? (
+              <Suspense
+                fallback={
+                  <main className="session-loading" role="status">
+                    Opening your workspace…
+                  </main>
+                }
+              >
+                <App key={session.user.id} />
+              </Suspense>
+            ) : (
+              <Navigate to={`/login${location.hash}`} replace />
+            )
+          }
+        />
+      ))}
       <Route
         path="*"
         element={<Navigate to={session ? "/dashboard" : "/login"} replace />}
