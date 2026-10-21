@@ -1,6 +1,35 @@
 # Implementation notes
 
-## Repository inspection
+## Current development update (October 21, 2026)
+
+The checkout was clean at `0f10c7c` on dev. `git pull --ff-only origin dev`
+succeeded and confirmed it was current before edits. GitHub CLI transport is now
+authenticated. The historical inspection below describes the earlier auth release.
+
+The new workspace includes dedicated routes, expanded filtering, progressive
+disclosure in the quick-add form, first-course onboarding and account profile
+settings. The original assignment model, CRUD behavior and ranking algorithm
+remain intact. `studyPlan.ts` adds sessions and breaks within the total budget.
+
+`planning.js` isolates the official OpenAI SDK and defines structured schemas.
+`planning-routes.js` checks ownership, consent, quotas and semantic validity
+independently of the provider adapter. Migration 002 stores private checklists
+inside their assignment rows, so existing ownership predicates protect them.
+Generating a breakdown never writes a checklist; saving is a separate explicit
+request. The old plain-text assistant endpoint remains for compatibility only.
+
+The new tests cover invalid AI structures/budgets, foreign IDs, task persistence,
+provider failures, database errors, bounded fallback plans, onboarding, filters,
+account settings and complete browser flows. Screenshots cover desktop, tablet
+and mobile. CI now retains failed browser test artifacts.
+
+Current validation: 18 backend tests, 6 frontend unit tests, and 7 Chromium
+browser tests passed. The TypeScript/Vite production build passed with lazy
+workspace loading. Desktop, 820px tablet, and 390px mobile screenshots were
+inspected; viewport overflow checks passed. Real Supabase email delivery,
+paid model behavior, and Render staging deployment remain external checks.
+
+## Repository inspection (earlier auth release)
 
 Work is confined to `dev`. Local HEAD and GitHub `dev` were both
 `9a164155de7484061067141422119d12b1ed9c0b` before edits. A normal

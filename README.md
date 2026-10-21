@@ -10,9 +10,12 @@ Study Assistant. Production remains on `main`.
 
 - Signup, verified email, login, password recovery, and persistent sessions.
 - Private assignment creation, editing, completion, reopening, and deletion.
-- Search, course/status filters, progress, deadlines, and workload summaries.
+- Search, course/status/urgency/priority filters, progress, deadlines, and live workload summaries.
 - Existing deterministic priority algorithm and study-budget allocation.
-- Opt-in AI advice using only the signed-in student's active assignments.
+- Dedicated AI Study Planner with time blocks, breaks, reasons, deadline warnings, and workload tips.
+- AI task breakdowns that students can edit and explicitly save as private checklists.
+- A clearly labeled rule-based fallback, with breaks included in the time budget.
+- First-course/assignment onboarding, desktop sidebar, mobile navigation, and account settings.
 - Responsive account pages and dashboard, accessible dialogs, and error feedback.
 
 ## Get started
@@ -30,6 +33,20 @@ Run `npm ci` separately in `frontend/` and `backend/`; there is no root package.
   Chromium with `npx playwright install chromium`.
 
 See [implementation notes](docs/IMPLEMENTATION.md) for architecture and limitations.
-AI advice does not edit assignments, and can be inaccurate. The automatic daily
+AI drafts do not save themselves, and can be inaccurate. The automatic daily
 plan remains available without AI. Old shared records are preserved but not shown
 until an operator verifies ownership and explicitly migrates them.
+
+## Project structure
+
+- `frontend/src/auth/`: Supabase sessions and signup/login/recovery forms.
+- `frontend/src/App.tsx`: workspace navigation, dashboard and assignment CRUD.
+- `frontend/src/components/`: assignment form, dedicated planner, account settings.
+- `frontend/src/planner.ts` and `studyPlan.ts`: priority and bounded fallback schedules.
+- `backend/src/`: Express routes, token verification, database initialization and provider adapters.
+- `backend/migrations/`: repeatable, additive SQL migrations.
+- `frontend/e2e/`: browser integration tests; `docs/`: setup and implementation details.
+- `.github/workflows/ci.yml`: frontend build/unit/browser tests and backend tests on dev pushes and PRs.
+
+The public-release target is 100 users by November 10, 2026. Real email delivery,
+provider quality, and two-account isolation should be verified on staging before inviting students.

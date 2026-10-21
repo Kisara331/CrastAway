@@ -56,7 +56,7 @@ Set these on the **Render Express Web Service**, never the Static Site:
 | `SUPABASE_PUBLISHABLE_KEY` | Public publishable or legacy anon key |
 | `CORS_ORIGIN` | Exact frontend origin; comma-separated if local access is needed |
 | `OPENAI_API_KEY` | Optional server-only project API key |
-| `OPENAI_MODEL` | Responses-compatible model ID available to that OpenAI project |
+| `OPENAI_MODEL` | Responses + Structured Outputs compatible model ID available to that OpenAI project |
 | `NODE_ENV` | `production` |
 
 Render supplies `PORT`. The API refuses to start without database and Supabase
@@ -86,7 +86,7 @@ Rebuild the Static Site after changing its environment variables.
   `npm ci && npm run build`; publish directory `dist`.
 - In Static Site **Redirects/Rewrites**, add source `/*`, destination
   `/index.html`, action **Rewrite**. This supports refreshing `/dashboard`,
-  `/login`, `/signup`, `/forgot-password`, and `/reset-password` directly.
+  `/assignments`, `/planner`, `/settings`, `/login`, `/signup`, `/forgot-password`, and `/reset-password` directly.
 - Use Node 22.12 or later. Keep production branch settings on `main`.
 - Supabase and OpenAI must be reachable by the Express service. Browser CORS
   must match the exact frontend origin, without a trailing slash.
@@ -94,7 +94,7 @@ Rebuild the Static Site after changing its environment variables.
 ## 4. Existing-data migration
 
 Back up the database before deploying to any environment with real records.
-The server runs `migrations/001_private_assignments.sql` during startup after
+The server runs `migrations/001_private_assignments.sql` then `002_planning.sql` during startup after
 creating the original table if absent. The script is repeatable and additive:
 
 - Adds nullable UUID `user_id` plus `(user_id, due)` index.
@@ -102,6 +102,10 @@ creating the original table if absent. The script is repeatable and additive:
 - Adds a `CHECK (user_id IS NOT NULL) NOT VALID` constraint: old shared rows
   remain valid legacy data, but new inserts/updates require an owner.
 - Adds an AI usage counter table. It stores no messages.
+- Migration 002 adds `assignments.subtasks` (JSONB, default empty array) and
+  `assistant_usage.last_request_at` for a persistent 10-second AI cooldown.
+  Existing assignments, owners, and unclaimed legacy records are preserved.
+  Checklist saves update only that field on a row owned by the authenticated user.
 
 Students cannot access unclaimed rows through any API operation. There is no
 public claim endpoint. If old records belong to the project owner, an operator
@@ -162,3 +166,40 @@ login → create assignment → refresh → logout; password reset from a fresh 
 two separate student accounts; rejected cross-account PUT/DELETE; AI request and
 provider-unavailable feedback. Automated mocks cannot confirm real SMTP delivery,
 Render configuration, or the selected model's planning quality.
+
+## 6. Structured AI planner
+
+Create an OpenAI API project and a server key. Set `OPENAI_API_KEY` and
+`OPENAI_MODEL` in the backend environment only. Choose a model that supports
+the Responses API and Structured Outputs. Set provider project budget alerts
+and limits available to your account. No model is selected automatically.
+The [official Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs)
+describes the SDK format used here.
+
+The planner uses the official `openai` SDK, Zod schemas, `store: false`, a 30-second
+timeout, no automatic retries, and at most 4,000 output tokens. A persistent
+per-student counter allows 20 requests per database calendar date and a 10-second
+cooldown between planner requests. Failed provider attempts count too. These
+limits bound per-account use; they are not a global dollar cap. Monitor the
+provider dashboard as enrollment grows.
+
+Only the authenticated student's active assignments are loaded by Express.
+A breakdown sends only the selected assignment. No email, name, access token,
+password, or database credentials are sent to the model. Assignment text and
+goals are explicitly untrusted input, and the model has no tools. Zod validates
+the output; separate checks reject unknown assignment IDs, excessive session
+length, invalid breaks, excess remaining work, or schedules over the time budget.
+Invalid or unavailable output returns a friendly error and the frontend displays
+a labeled deterministic fallback. AI-generated checklists remain editable drafts
+until Save tasks is clicked. Saved task completion does not automatically change
+assignment progress, and manually edited estimates may differ from the original estimate.
+
+The older `/api/assistant` plain-text endpoint remains for compatibility and shares
+the daily quota; the new UI uses `/api/planner` exclusively. The old endpoint's
+text is not used as a structured schedule. To change AI providers, replace
+`createPlanningProvider` while retaining the route-level validation contract.
+
+No lint script is configured in the repository. TypeScript compilation, unit/API
+tests, and browser flows run in CI. Browser screenshots and traces are uploaded
+as CI artifacts on failure. No paid model request or real SMTP delivery is exercised
+by the automated tests; complete the staging smoke test above with your own accounts.
