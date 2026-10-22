@@ -7,12 +7,26 @@ import {
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import AuthPage from "./auth/AuthPage";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 const App = lazy(() => import("./App"));
 
 function Pages() {
   const { session, loading } = useAuth();
   const location = useLocation();
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      "/dashboard": "Dashboard",
+      "/assignments": "Assignments",
+      "/planner": "AI Study Planner",
+      "/settings": "Account Settings",
+      "/login": "Welcome back",
+      "/signup": "Create your account",
+      "/forgot-password": "Reset your password",
+      "/reset-password": "Choose a new password",
+    };
+    document.title =
+      (titles[location.pathname] || "Your study space") + " | CrastAway";
+  }, [location.pathname]);
   // Recovery links must never fall through to the normal dashboard.
   const recovery =
     new URLSearchParams(location.hash.slice(1)).get("type") === "recovery";
@@ -21,7 +35,7 @@ function Pages() {
   if (loading)
     return (
       <main className="session-loading" role="status">
-        Opening your workspace…
+        Opening CrastAway…
       </main>
     );
   return (
@@ -45,7 +59,7 @@ function Pages() {
               <Suspense
                 fallback={
                   <main className="session-loading" role="status">
-                    Opening your workspace…
+                    Opening CrastAway…
                   </main>
                 }
               >

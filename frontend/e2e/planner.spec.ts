@@ -29,9 +29,9 @@ const token = () =>
     "test-signature",
   ].join(".");
 
-async function mockServices(page: Page) {
+async function mockServices(page: Page, initialRecords: any[] = []) {
   const calls: { path: string; body: any }[] = [];
-  let records: any[] = [];
+  let records: any[] = initialRecords.map((record) => ({ ...record }));
   const subtasks: Record<string, any[]> = {};
   await page.route("https://auth.example.test/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -440,4 +440,143 @@ test("onboarding, dedicated assignment filters and account settings work on tabl
   await expect(
     page.getByText("Rule-based fallback", { exact: true }),
   ).toBeVisible();
+});
+
+test("CrastAway branding and real momentum work across responsive routes", async ({
+  page,
+}) => {
+  const due = (days: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  };
+  const base = {
+    course: "CS 4800",
+    due: due(1),
+    hours: 3,
+    difficulty: 3,
+    weight: 20,
+    progress: 0,
+  };
+  await mockServices(page, [
+    {
+      ...base,
+      id: "11111111-1111-4111-8111-111111111112",
+      title: "Software engineering project",
+      progress: 40,
+    },
+    {
+      ...base,
+      id: "11111111-1111-4111-8111-111111111113",
+      title: "Research reflection",
+      course: "ENGL 2200",
+      due: due(5),
+      hours: 2,
+    },
+    {
+      ...base,
+      id: "11111111-1111-4111-8111-111111111114",
+      title: "Practice problem set",
+      course: "MATH 2150",
+      due: due(7),
+      hours: 1.5,
+      progress: 20,
+    },
+    {
+      ...base,
+      id: "11111111-1111-4111-8111-111111111115",
+      title: "Design proposal",
+      progress: 100,
+    },
+  ]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/login");
+  await expect(page).toHaveTitle("Welcome back | CrastAway");
+  await expect(
+    page.getByRole("link", { name: "CrastAway home" }),
+  ).toBeVisible();
+  const favicon = await page.request.get("/favicon.svg");
+  expect(favicon.ok()).toBe(true);
+  expect(await favicon.text()).toContain("<svg");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({
+    path: "test-results/crastaway-login-desktop.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: "test-results/crastaway-login-mobile.png",
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await login(page);
+  await expect(page).toHaveTitle("Dashboard | CrastAway");
+  await expect(
+    page.getByRole("img", { name: "1 of 4 assignments completed" }),
+  ).toBeVisible();
+  for (const [name, width, height] of [
+    ["desktop", 1440, 1000],
+    ["tablet", 820, 1180],
+    ["mobile", 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: "test-results/crastaway-dashboard-" + name + ".png",
+      fullPage: true,
+    });
+  }
+  await page.getByRole("button", { name: "Mark complete" }).first().click();
+  await expect(
+    page.getByRole("img", { name: "2 of 4 assignments completed" }),
+  ).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("One more done");
+  await page.getByRole("button", { name: "Dismiss notification" }).click();
+  for (const [label, title] of [
+    ["Assignments", "Assignments"],
+    ["Account Settings", "Account Settings"],
+    ["AI Study Planner", "AI Study Planner"],
+  ]) {
+    await page.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveTitle(title + " | CrastAway");
+    await expect(
+      page.getByRole("link", { name: label, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect(
+      page.getByText("Smart Assignment Planner", { exact: false }),
+    ).toHaveCount(0);
+  }
+  await expect(
+    page.getByText("Rule-based fallback", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Generate AI plan" }).click();
+  await expect(page.getByText("AI-generated", { exact: true })).toBeVisible();
+  for (const [name, width, height] of [
+    ["desktop", 1440, 1000],
+    ["mobile", 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: "test-results/crastaway-ai-" + name + ".png",
+      fullPage: true,
+    });
+  }
 });

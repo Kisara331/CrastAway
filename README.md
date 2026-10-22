@@ -1,6 +1,8 @@
-# Smart Assignment Planner
+# CrastAway
 
-A solo CS 4800 project that helps college students decide what to work on next.
+**Less procrastination. More progress.**
+
+Previously Smart Assignment Planner. A solo CS 4800 project that helps college students decide what to work on next.
 React + TypeScript + Vite + Tailwind, Express, and PostgreSQL, with Supabase Auth.
 
 The `dev` branch adds private student accounts and an optional OpenAI-powered

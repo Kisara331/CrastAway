@@ -1,3 +1,7 @@
+import Brand from "./components/Brand";
+import Icon from "./components/Icon";
+import type { IconName } from "./components/Icon";
+import MomentumCard from "./components/MomentumCard";
 import { useEffect, useState } from "react";
 import {
   buildStudyPlan,
@@ -137,7 +141,11 @@ export default function App() {
           : [...old, saved],
       );
       setEditing(null);
-      setNotice("Assignment saved.");
+      setNotice(
+        saved.progress === 100
+          ? "One more done. Make room for your next small win."
+          : "Assignment saved. Your next step is ready.",
+      );
     } catch (err) {
       setWriteError(
         `Unable to save assignment: ${err instanceof Error ? err.message : "Unknown error"}`,
@@ -165,24 +173,19 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <a className="skip-link" href="#main">
-        Skip to assignments
+        Skip to main content
       </a>
       <aside className="workspace-sidebar">
         <Link to="/dashboard" className="brand">
-          <span className="brand-mark">✓</span>
-          <span>
-            Smart Assignment
-            <br />
-            Planner
-          </span>
+          <Brand />
         </Link>
         <p className="eyebrow mt-10 hidden lg:block">YOUR WORKSPACE</p>
         <nav aria-label="Workspace" className="workspace-nav">
           {[
-            ["/dashboard", "Dashboard", "◫"],
-            ["/assignments", "Assignments", "☑"],
-            ["/planner", "AI Study Planner", "✧"],
-            ["/settings", "Account Settings", "⚙"],
+            ["/dashboard", "Dashboard", "home"],
+            ["/assignments", "Assignments", "assignments"],
+            ["/planner", "AI Study Planner", "spark"],
+            ["/settings", "Account Settings", "settings"],
           ].map(([path, label, icon]) => (
             <NavLink
               key={path}
@@ -191,17 +194,20 @@ export default function App() {
                 isActive ? "nav-item active" : "nav-item"
               }
             >
-              <span aria-hidden="true">{icon}</span>
+              <Icon name={icon as IconName} />
               {label}
             </NavLink>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <p className="hidden text-xs leading-6 text-stone-500 lg:block">
-            One task at a time.
-            <br />
-            Make room for your next small win.
-          </p>
+          <div className="sidebar-note">
+            <Icon name="leaf" />
+            <p>
+              Less procrastination.
+              <br />
+              <strong>More progress.</strong>
+            </p>
+          </div>
           <button
             className="secondary mt-4"
             disabled={loggingOut || busy}
@@ -212,9 +218,20 @@ export default function App() {
         </div>
       </aside>
       <main id="main" className="workspace-main">
+        <div className="workspace-topline">
+          <span>YOUR SPACE TO MOVE FORWARD</span>
+          <span>
+            <Icon name="calendar" />
+            {now.toLocaleDateString(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+            })}
+          </span>
+        </div>
         {(page === "/dashboard" || page === "/assignments") && (
           <>
-            <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+            <div className="page-heading">
               <div>
                 <p className="eyebrow">
                   {session?.user.user_metadata.full_name
@@ -227,7 +244,9 @@ export default function App() {
                     : `Good ${now.getHours() < 12 ? "morning" : now.getHours() < 17 ? "afternoon" : "evening"}${session?.user.user_metadata.full_name ? ", " + String(session.user.user_metadata.full_name).trim().split(" ")[0] : ""}.`}
                 </h1>
                 <p className="mt-3 text-stone-500">
-                  A clear place to start, and a plan to keep moving.
+                  {page === "/dashboard"
+                    ? "Let’s turn a little focus into a little more progress."
+                    : "Less mental clutter. More room to focus."}
                 </p>
               </div>
               <button
@@ -269,9 +288,9 @@ export default function App() {
         {(page === "/dashboard" || page === "/assignments") && (
           <>
             {!loading && !readError && !assignments.length && (
-              <section className="panel mb-6">
-                <p className="eyebrow">WELCOME · START SMALL</p>
-                <h2>Let’s make your first plan.</h2>
+              <section className="panel onboarding-card mb-6">
+                <p className="eyebrow">WELCOME TO CRASTAWAY</p>
+                <h2>Your fresh start, one assignment away.</h2>
                 <p className="mt-2 text-sm leading-6 text-stone-500">
                   Keep your deadlines in one place and turn your available time
                   into a realistic plan. Start with one course and one
@@ -329,8 +348,22 @@ export default function App() {
                     "Completed",
                     assignments.filter((a) => a.progress === 100).length,
                   ],
-                ].map(([label, value]) => (
-                  <section className="stat" key={label}>
+                ].map(([label, value], index) => (
+                  <section className={"stat stat-" + index} key={label}>
+                    <span className="stat-icon">
+                      <Icon
+                        name={
+                          (
+                            [
+                              "assignments",
+                              "calendar",
+                              "clock",
+                              "check",
+                            ] as const
+                          )[index]
+                        }
+                      />
+                    </span>
                     <p className="text-xs font-medium text-stone-500">
                       {label}
                     </p>
@@ -351,8 +384,16 @@ export default function App() {
               <div className="min-w-0">
                 {page === "/dashboard" && (
                   <section className="focus-card">
+                    <div className="focus-orbit" aria-hidden="true">
+                      <Icon name="arrow" />
+                    </div>
                     <p className="text-xs font-semibold tracking-widest text-emerald-200">
-                      WHAT SHOULD I WORK ON NEXT? · RULE-BASED
+                      <span className="focus-kicker">
+                        <Icon name="spark" /> TODAY’S FOCUS
+                      </span>
+                    </p>
+                    <p className="focus-question">
+                      What should I work on next?
                     </p>
                     <h2 className="mt-4 text-2xl text-white">
                       {next?.title ||
@@ -367,23 +408,31 @@ export default function App() {
                           ? "All your assignments are complete. Take a breather, or add what’s coming next."
                           : "Add a deadline and a time estimate. We’ll help you decide what deserves your attention first."}
                     </p>
-                    <button
-                      className="mt-5 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-green-950 disabled:opacity-50"
-                      disabled={!!readError || loading || busy}
-                      onClick={() => setEditing(next || emptyAssignment())}
-                    >
-                      {next ? "Update progress ↗" : "Add your first task ↗"}
-                    </button>
+                    <div className="focus-bottom">
+                      <span className="focus-source">
+                        Rule-based recommendation
+                      </span>
+                      <button
+                        className="focus-action"
+                        disabled={!!readError || loading || busy}
+                        onClick={() => setEditing(next || emptyAssignment())}
+                      >
+                        {next ? "Update progress ↗" : "Add your first task ↗"}
+                      </button>
+                    </div>
                   </section>
                 )}
-                <section id="assignments" className="panel mt-6">
+                <section
+                  id="assignments"
+                  className="panel assignment-panel mt-6"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2>Your assignments</h2>
                     <span className="text-xs text-stone-500">
                       Priority order · most urgent first
                     </span>
                   </div>
-                  <div className="my-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="filter-toolbar">
                     <input
                       aria-label="Search assignments"
                       placeholder="Search assignments…"
@@ -410,7 +459,7 @@ export default function App() {
                       <option value="all">All statuses</option>
                     </select>
                   </div>
-                  <div className="mb-5 flex flex-wrap gap-3">
+                  <div className="filter-secondary">
                     <label className="flex-1">
                       Due date / urgency
                       <select
@@ -440,7 +489,7 @@ export default function App() {
                     </label>
                   </div>
                   {!shown.length && (
-                    <div className="rounded-xl border border-dashed border-stone-300 px-5 py-12 text-center">
+                    <div className="empty-state">
                       <p className="font-semibold">
                         {assignments.length
                           ? "No assignments match this view."
@@ -453,9 +502,19 @@ export default function App() {
                       </p>
                     </div>
                   )}
-                  <div className="divide-y divide-stone-100">
+                  <div className="assignment-stack">
                     {shown.map((a) => (
-                      <article key={a.id} className="assignment-card">
+                      <article
+                        key={a.id}
+                        className={
+                          "assignment-card" +
+                          (a.progress === 100
+                            ? " is-complete"
+                            : daysUntil(a.due, now) <= 1
+                              ? " is-urgent"
+                              : "")
+                        }
+                      >
                         <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0">
                             <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
@@ -536,64 +595,86 @@ export default function App() {
                 </section>
               </div>
               {page === "/dashboard" && (
-                <aside className="panel study-plan">
-                  <p className="eyebrow">RULE-BASED DAILY PLAN</p>
-                  <h2>Today’s study plan</h2>
-                  <p className="mt-2 text-sm leading-6 text-stone-500">
-                    Choose the time you have. Start at the top and work your way
-                    down.
-                  </p>
-                  <label className="mt-5">
-                    Available study time
-                    <select
-                      value={budget}
-                      onChange={(e) => setBudget(Number(e.target.value))}
-                    >
-                      {[0.5, 1, 1.5, 2, 3, 4, 6, 8].map((h) => (
-                        <option value={h} key={h}>
-                          {h} {h === 1 ? "hour" : "hours"}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <ol className="mt-6 space-y-5">
-                    {plan.map(({ assignment: a, hours }, i) => (
-                      <li className="flex gap-3" key={a.id}>
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-800">
-                          {i + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="break-words text-sm font-semibold">
-                            {a.title}
-                          </p>
-                          <p className="mt-1 text-xs text-stone-500">
-                            {a.course} · {Math.round(hours * 60)} min
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                  {!plan.length && (
-                    <p className="mt-6 text-sm text-stone-500">
-                      Your plan will appear when you have active assignments.
+                <div className="dashboard-rail">
+                  <MomentumCard
+                    completed={
+                      assignments.filter((a) => a.progress === 100).length
+                    }
+                    total={assignments.length}
+                    loading={loading || !!readError}
+                  />
+                  <aside className="panel study-plan">
+                    <p className="eyebrow">RULE-BASED DAILY PLAN</p>
+                    <h2>Today’s study plan</h2>
+                    <p className="mt-2 text-sm leading-6 text-stone-500">
+                      Choose the time you have. Start at the top and work your
+                      way down.
                     </p>
-                  )}
-                  <div className="mt-6 border-t border-stone-200 pt-4 text-xs leading-5 text-stone-500">
-                    {plan.length > 0 && (
-                      <p className="mb-2 font-semibold text-stone-700">
-                        {hoursLabel(
-                          plan.reduce((sum, item) => sum + item.hours, 0),
-                        )}{" "}
-                        planned of {hoursLabel(budget)} available
+                    <label className="mt-5">
+                      Available study time
+                      <select
+                        value={budget}
+                        onChange={(e) => setBudget(Number(e.target.value))}
+                      >
+                        {[0.5, 1, 1.5, 2, 3, 4, 6, 8].map((h) => (
+                          <option value={h} key={h}>
+                            {h} {h === 1 ? "hour" : "hours"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <ol className="mt-6 space-y-5">
+                      {plan.map(({ assignment: a, hours }, i) => (
+                        <li className="flex gap-3" key={a.id}>
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-800">
+                            {i + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="break-words text-sm font-semibold">
+                              {a.title}
+                            </p>
+                            <p className="mt-1 text-xs text-stone-500">
+                              {a.course} · {Math.round(hours * 60)} min
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    {!plan.length && (
+                      <p className="mt-6 text-sm text-stone-500">
+                        Your plan will appear when you have active assignments.
                       </p>
                     )}
-                    This rule-based plan uses your deadlines and workload.
-                    Progress updates when you edit or complete an assignment.
-                  </div>
-                  <Link to="/planner" className="text-link mt-5 inline-block">
-                    Build a personalized AI plan →
+                    <div className="mt-6 border-t border-stone-200 pt-4 text-xs leading-5 text-stone-500">
+                      {plan.length > 0 && (
+                        <p className="mb-2 font-semibold text-stone-700">
+                          {hoursLabel(
+                            plan.reduce((sum, item) => sum + item.hours, 0),
+                          )}{" "}
+                          planned of {hoursLabel(budget)} available
+                        </p>
+                      )}
+                      This rule-based plan uses your deadlines and workload.
+                      Progress updates when you edit or complete an assignment.
+                    </div>
+                    <Link to="/planner" className="text-link mt-5 inline-block">
+                      Build a personalized AI plan →
+                    </Link>
+                  </aside>
+                  <Link to="/planner" className="assistant-invite">
+                    <span className="invite-icon">
+                      <Icon name="spark" />
+                    </span>
+                    <h2>A little help finding your focus.</h2>
+                    <p>
+                      Turn your available time into a plan with the CrastAway
+                      study assistant.
+                    </p>
+                    <span>
+                      Meet your study planner <Icon name="arrow" />
+                    </span>
                   </Link>
-                </aside>
+                </div>
               )}
             </div>
           </>
@@ -606,7 +687,7 @@ export default function App() {
         )}
         {page === "/settings" && <AccountPage />}
         <footer className="mt-8 flex flex-wrap justify-between gap-3 text-xs text-stone-500">
-          <p>Built for your next small win.</p>
+          <p>CrastAway · Less procrastination. More progress.</p>
           <p>
             {readError || writeError
               ? "Changes may not be saved"
@@ -614,8 +695,19 @@ export default function App() {
             · Plan at your own pace
           </p>
         </footer>
-        <p role="status" className="sr-only">
-          {notice}
+        <p role="status" className={notice ? "workspace-notice" : "sr-only"}>
+          {notice && (
+            <>
+              <Icon name="check" />
+              {notice}
+              <button
+                aria-label="Dismiss notification"
+                onClick={() => setNotice("")}
+              >
+                ×
+              </button>
+            </>
+          )}
         </p>
       </main>
       {editing && (

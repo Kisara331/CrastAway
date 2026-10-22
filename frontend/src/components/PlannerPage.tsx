@@ -1,3 +1,4 @@
+import Icon from "./Icon";
 import { useEffect, useRef, useState } from "react";
 import type { Assignment } from "../planner";
 import { request } from "../api";
@@ -158,11 +159,13 @@ export default function PlannerPage({
   return (
     <div className="space-y-6">
       <div className="planner-intro">
-        <p className="eyebrow">A LITTLE STRUCTURE. A CLEARER DAY.</p>
+        <p className="eyebrow">
+          <Icon name="spark" /> THE CRASTAWAY STUDY ASSISTANT
+        </p>
         <h1>AI Study Planner</h1>
         <p className="mt-3 text-stone-500">
-          Turn your workload into a manageable next step. You decide what works
-          for you.
+          Big workload? Start with a small plan. Make room for focused work,
+          real breaks, and a clearer head.
         </p>
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
@@ -258,10 +261,14 @@ export default function PlannerPage({
             Review suggestions; they cannot guarantee results.
           </p>
         </section>
-        <section className="panel" aria-live="polite">
+        <section
+          className={"panel plan-result " + (plan ? "is-ai" : "is-fallback")}
+          aria-live="polite"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2>Your study plan</h2>
-            <span className="ai-label">
+            <span className={plan ? "ai-label" : "fallback-label"}>
+              {plan && <Icon name="spark" />}
               {plan ? "AI-generated" : "Rule-based fallback"}
             </span>
           </div>
@@ -271,7 +278,8 @@ export default function PlannerPage({
             </p>
           )}
           <p className="mt-4 text-sm text-stone-500">{displayed.summary}</p>
-          <p className="mt-4 text-sm font-semibold">
+          <p className="plan-budget">
+            <Icon name="clock" />
             {displayed.blocks.reduce((s, b) => s + b.minutes, 0)} of{" "}
             {valid ? minutes : 0} minutes planned · breaks included
           </p>
@@ -291,8 +299,13 @@ export default function PlannerPage({
                     : "timeline-block"
                 }
               >
-                <span className="timeline-number">{i + 1}</span>
+                <span className="timeline-number">
+                  {b.kind === "break" ? <Icon name="leaf" /> : i + 1}
+                </span>
                 <div className="min-w-0 flex-1">
+                  <p className="block-kicker">
+                    {b.kind === "break" ? "RESET & RECHARGE" : "FOCUS SESSION"}
+                  </p>
                   <p className="font-semibold break-words">
                     {b.kind === "break"
                       ? "Take a breather"
@@ -302,9 +315,7 @@ export default function PlannerPage({
                     {b.reason}
                   </p>
                 </div>
-                <span className="whitespace-nowrap text-sm font-semibold">
-                  {b.minutes} min
-                </span>
+                <span className="duration-chip">{b.minutes} min</span>
               </li>
             ))}
           </ol>

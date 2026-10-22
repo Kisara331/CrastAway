@@ -1,3 +1,5 @@
+import Brand from "../components/Brand";
+import Icon from "../components/Icon";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -149,46 +151,78 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     <main className="auth-layout">
       <section className="auth-story">
         <Link to="/login" className="brand">
-          <span className="brand-mark">✓</span>Smart Assignment Planner
+          <Brand />
         </Link>
-        <div>
-          <p className="eyebrow">A LITTLE CLARITY GOES A LONG WAY</p>
+        <div className="auth-story-content">
+          <p className="eyebrow">A CLEARER HEAD. A CALMER SEMESTER.</p>
           <h1>
-            Your semester.
+            Less procrastination.
             <br />
-            One step at a time.
+            <span>More progress.</span>
           </h1>
           <p className="auth-description">
-            Bring your deadlines together, find your next step, and make a study
-            plan that fits your day.
+            Big deadlines. Small steps. Bring your assignments together and find
+            a study rhythm that feels like you.
           </p>
           <div className="auth-preview" aria-hidden="true">
-            <span>YOUR NEXT SMALL WIN</span>
-            <strong>Start with what matters.</strong>
-            <div className="preview-line" />
-            <p>Clear priorities. A manageable plan.</p>
+            <div className="preview-heading">
+              <span className="preview-spark">
+                <Icon name="spark" />
+              </span>
+              <div>
+                <strong>A little clarity changes everything.</strong>
+                <p>Your study rhythm, with CrastAway.</p>
+              </div>
+            </div>
+            <div className="preview-step">
+              <span>
+                <Icon name="assignments" />
+              </span>
+              <div>
+                <strong>Get it out of your head.</strong>
+                <p>One home for every assignment.</p>
+              </div>
+              <Icon name="check" />
+            </div>
+            <div className="preview-step">
+              <span>
+                <Icon name="spark" />
+              </span>
+              <div>
+                <strong>Find your next step.</strong>
+                <p>A study plan that fits your day.</p>
+              </div>
+              <Icon name="arrow" />
+            </div>
+            <div className="preview-step">
+              <span>
+                <Icon name="leaf" />
+              </span>
+              <div>
+                <strong>Make room for progress.</strong>
+                <p>Small wins, at your own pace.</p>
+              </div>
+            </div>
           </div>
         </div>
-        <p className="text-sm opacity-80">
-          A personal workspace for your college life.
+        <p className="auth-footer">
+          Built for student life. Designed for your next step.
         </p>
       </section>
       <section className="auth-form-panel">
         <div className="auth-form-wrap">
           <p className="eyebrow">
-            {mode === "signup"
-              ? "LET’S GET STARTED"
-              : "YOUR PERSONAL STUDY SPACE"}
+            {mode === "signup" ? "YOUR FRESH START" : "YOUR CRASTAWAY SPACE"}
           </p>
           <h2>{titles[mode]}</h2>
           <p className="mt-3 text-sm text-stone-600">
             {mode === "forgot"
               ? "Enter your email and we’ll send you a reset link."
               : mode === "signup"
-                ? "Create your private planner in a few simple steps."
+                ? "Create your private planner and make room for what matters."
                 : mode === "reset"
                   ? "A long, unique password helps keep your planner private."
-                  : "Your assignments and next steps are waiting for you."}
+                  : "Pick up where you left off. One small step is all it takes."}
           </p>
           {!supabase && (
             <p role="alert" className="error-message">

@@ -12,8 +12,11 @@ export default function AccountPage() {
     [notice, setNotice] = useState("");
   return (
     <div className="max-w-2xl">
-      <p className="eyebrow">YOUR WORKSPACE, YOUR WAY</p>
+      <p className="eyebrow">YOUR CRASTAWAY ACCOUNT</p>
       <h1>Account settings</h1>
+      <p className="mt-3 text-stone-600">
+        Your space, your pace. Keep the essentials up to date.
+      </p>
       <section className="panel mt-8">
         <h2>Your profile</h2>
         <form
