@@ -1,7 +1,7 @@
 name: Validate planner
 on:
   push:
-    branches: [main, feat/planner-dashboard]
+    branches: [dev, main, feat/planner-dashboard]
   pull_request:
 permissions:
   contents: read
@@ -21,6 +21,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: frontend/test-results
+          retention-days: 7
 
   backend-tests:
     runs-on: ubuntu-latest
@@ -32,5 +40,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
       - run: npm test

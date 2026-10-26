@@ -1,44 +1,54 @@
-# Smart Assignment Planner
+# CrastAway
 
-A solo CS 4800 project that helps students decide what to work on next.
-Built with React, TypeScript, Tailwind CSS, and Vite.
+**Less procrastination. More progress.**
 
-## Run locally
+Previously Smart Assignment Planner. A solo CS 4800 project that helps college students decide what to work on next.
+React + TypeScript + Vite + Tailwind, Express, and PostgreSQL, with Supabase Auth.
 
-Install Node.js 22.12 or newer, then run:
+The `dev` branch adds private student accounts and an optional OpenAI-powered
+Study Assistant. Production remains on `main`.
 
-```sh
-npm ci
-npm run dev
-```
+## Features
 
-Open the localhost URL printed by Vite (usually http://localhost:5173).
+- Signup, verified email, login, password recovery, and persistent sessions.
+- Private assignment creation, editing, completion, reopening, and deletion.
+- Search, course/status/urgency/priority filters, progress, deadlines, and live workload summaries.
+- Existing deterministic priority algorithm and study-budget allocation.
+- Dedicated AI Study Planner with time blocks, breaks, reasons, deadline warnings, and workload tips.
+- AI task breakdowns that students can edit and explicitly save as private checklists.
+- A clearly labeled rule-based fallback, with breaks included in the time budget.
+- First-course/assignment onboarding, desktop sidebar, mobile navigation, and account settings.
+- Responsive account pages and dashboard, accessible dialogs, and error feedback.
 
-```sh
-npm test        # priority, scheduling, and data validation tests
-npm run build   # TypeScript check and production build
-npm run preview # serve the production build locally
-```
+## Get started
 
-## Milestone 1
+Use Node 22.12+. Follow [Supabase and Render setup](docs/SETUP.md) for environment
+variables, email configuration, local startup, and the safe legacy-data migration.
+Run `npm ci` separately in `frontend/` and `backend/`; there is no root package.
 
-- Responsive dashboard with active, upcoming, remaining-work, and completed totals.
-- Add, edit, delete, complete, and reopen assignments.
-- Course labels, due dates, total estimated hours, difficulty, grade weight, and progress.
-- Search and course/status filters.
-- Local browser persistence with validation and visible storage error handling.
-- Deterministic priority ranking and a daily plan bounded by available study hours.
-- Accessible native dialog and labeled form controls.
+## Validation
 
-Priority combines calendar-day urgency, grade weight, difficulty, and remaining workload. Completed assignments are excluded from study plans. Overdue assignments receive extra urgency. Due dates use the device's local timezone and are date-only (no submission time). The study plan fills available hours in priority order; it does not guarantee that every deadline is feasible. Displayed time is rounded.
+- `backend/`: `npm test` runs validation, authentication, ownership, migration,
+  and AI tests without a live database or provider credentials.
+- `frontend/`: `npm test` runs planner tests; `npm run build` checks both TypeScript
+  projects and builds; `npm run test:e2e` runs browser flows after installing
+  Chromium with `npx playwright install chromium`.
 
-Data is stored only in this browser at `smart-assignment-planner.v1`. Clearing browser data removes assignments; there is no account, cross-device sync, or backup yet. Avoid editing the same planner in multiple tabs because the latest save wins.
+See [implementation notes](docs/IMPLEMENTATION.md) for architecture and limitations.
+AI drafts do not save themselves, and can be inaccurate. The automatic daily
+plan remains available without AI. Old shared records are preserved but not shown
+until an operator verifies ownership and explicitly migrates them.
 
-## Next milestones
+## Project structure
 
-1. Supabase authentication and database, with per-user row-level security.
-2. Dedicated course management and study availability.
-3. AI-assisted explanations and planning through a server endpoint; API secrets must never be shipped in frontend code.
-4. Calendar/Canvas integration as stretch goals.
+- `frontend/src/auth/`: Supabase sessions and signup/login/recovery forms.
+- `frontend/src/App.tsx`: workspace navigation, dashboard and assignment CRUD.
+- `frontend/src/components/`: assignment form, dedicated planner, account settings.
+- `frontend/src/planner.ts` and `studyPlan.ts`: priority and bounded fallback schedules.
+- `backend/src/`: Express routes, token verification, database initialization and provider adapters.
+- `backend/migrations/`: repeatable, additive SQL migrations.
+- `frontend/e2e/`: browser integration tests; `docs/`: setup and implementation details.
+- `.github/workflows/ci.yml`: frontend build/unit/browser tests and backend tests on dev pushes and PRs.
 
-No Supabase or AI credentials are needed for this milestone. Recommendations are rule-based, not AI-generated.
+The public-release target is 100 users by November 10, 2026. Real email delivery,
+provider quality, and two-account isolation should be verified on staging before inviting students.
