@@ -22,9 +22,11 @@ try {
     key: process.env.OPENAI_API_KEY,
     model: process.env.OPENAI_MODEL,
   });
-  await initializeDatabase();
+  const calendarEnabled = process.env.CALENDAR_ENABLED === "true";
+  await initializeDatabase(pool, { calendarEnabled });
   const app = createApp({
     db: pool,
+    calendarEnabled,
     verifyUser,
     assistant,
     planningProvider: createPlanningProvider({

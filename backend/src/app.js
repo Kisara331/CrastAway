@@ -1,3 +1,4 @@
+import { addCalendarRoutes } from "./calendar-routes.js";
 import { addPlanningRoutes } from "./planning-routes.js";
 import express from "express";
 import cors from "cors";
@@ -23,6 +24,8 @@ export function createApp({
   verifyUser,
   assistant = null,
   planningProvider = null,
+  calendarEnabled = false,
+  calendarClock,
   origins = "http://localhost:5173",
 }) {
   const app = express();
@@ -43,6 +46,7 @@ export function createApp({
   });
   app.use("/api", requireAuth(verifyUser), express.json({ limit: "16kb" }));
   addPlanningRoutes(app, db, planningProvider);
+  addCalendarRoutes(app, db, calendarEnabled, calendarClock);
   app.get("/api/assignments", async (req, res) => {
     const result = await db.query(
       `SELECT ${selectFields} FROM assignments WHERE user_id=$1 ORDER BY due, created_at`,
