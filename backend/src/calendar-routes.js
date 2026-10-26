@@ -1,3 +1,4 @@
+import { recoveryPlan } from "./recovery.js";
 import { randomUUID, createHash } from "node:crypto";
 import {
   defaultPreferences,
@@ -213,6 +214,19 @@ export function addCalendarRoutes(
       );
       return { id: eventId, data };
     });
+  route("get", "/recovery", async (req, client) => {
+    const c = await context(client, req.userId);
+    if (c.assignments.length > 500)
+      fail(400, "Recovery supports up to 500 assignments.");
+    const from = localDate(clock(), c.preferences.timezone);
+    const plan = recoveryPlan(c, from, clock());
+    return {
+      from,
+      to: plan.to,
+      summary: plan.summary,
+      warnings: plan.warnings,
+    };
+  });
   route("post", "/proposals", async (req, client) => {
     const from = parse(dateSchema, req.body?.from);
     const c = await context(client, req.userId);
@@ -221,7 +235,13 @@ export function addCalendarRoutes(
       fail(400, "Start your seven-day plan today or within the next 90 days.");
     if (c.assignments.length > 500)
       fail(400, "Weekly scheduling supports up to 500 assignments.");
-    const data = generateWeek(c, from, clock()),
+    const mode = req.body?.mode || "week";
+    if (!["week", "recovery"].includes(mode))
+      fail(400, "Unknown schedule mode.");
+    const data =
+        mode === "recovery"
+          ? recoveryPlan(c, from, clock())
+          : generateWeek(c, from, clock()),
       proposalId = randomUUID();
     const expires = new Date(clock() + 15 * 60000);
     // One pending proposal per account. Accepted proposals are retained for history.
@@ -265,6 +285,17 @@ export function addCalendarRoutes(
         409,
         "Your calendar, assignments, or available time changed. Generate a fresh preview before accepting.",
       );
+    for (const sessionId of proposal.data.cancelIds || []) {
+      const changed = await client.query(
+        "UPDATE calendar_sessions SET status='canceled' WHERE id=$1 AND user_id=$2 AND status='planned' AND starts_at>$3 RETURNING id",
+        [sessionId, req.userId, new Date(clock())],
+      );
+      if (!changed.rows.length)
+        fail(
+          409,
+          "A session has started or changed. Generate a fresh recovery preview.",
+        );
+    }
     for (const s of proposal.data.sessions)
       await client.query(
         "INSERT INTO calendar_sessions(id,user_id,assignment_id,title,starts_at,ends_at,reason) VALUES ($1,$2,$3,$4,$5,$6,$7)",

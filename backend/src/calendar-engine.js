@@ -62,7 +62,8 @@ export function generateWeek(
           (s) =>
             s.assignment_id === a.id &&
             s.status !== "completed" &&
-            sessionInterval(s).end > now,
+            sessionInterval(s).end > now &&
+            sessionInterval(s).end <= deadline,
         )
         .reduce(
           (sum, s) =>
