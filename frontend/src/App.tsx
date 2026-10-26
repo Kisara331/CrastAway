@@ -701,6 +701,19 @@ export default function App() {
             disabled={loading || !!readError}
           />
         )}
+        {page === "/dashboard" && calendarEnabled && (
+          <div className="panel mt-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2>Need to adjust your week?</h2>
+              <p className="text-sm text-stone-500 mt-1">
+                Make a realistic plan around your commitments.
+              </p>
+            </div>
+            <Link className="secondary" to="/calendar?recovery=1">
+              I'm Falling Behind
+            </Link>
+          </div>
+        )}
         {page === "/calendar" && <CalendarPage />}
         {page === "/settings" && <AccountPage />}
         <footer className="mt-8 flex flex-wrap justify-between gap-3 text-xs text-stone-500">

@@ -1,6 +1,6 @@
 # Smart Calendar: first CrastAway 2.0 increment
 
-This increment completes the manual Smart Calendar and deterministic weekly scheduler. **Recovery Mode and automatic early-completion redistribution are deferred and have no enabled UI.** Existing authentication, assignments, and AI Study Planner remain unchanged. Calendar scheduling does not call OpenAI or consume its quota.
+This increment completes the manual Smart Calendar and deterministic weekly scheduler. **Recovery Mode is now available; see [Recovery Mode](RECOVERY.md). Automatic early-completion redistribution remains deferred.** Existing authentication, assignments, and AI Study Planner remain unchanged. Calendar scheduling does not call OpenAI or consume its quota.
 
 ## Deployment and data safety
 
@@ -63,7 +63,7 @@ Event bodies: `title, category, date, start, end, repeatDays` (ISO weekdays 1–
 
 Accepted sessions can be started during their planned interval; start time is recorded by the server. An active session can be finished or marked unfinished; actual end is recorded. Planned sessions can be marked missed after their start. Planned/active sessions can be canceled explicitly. These actions never mark an assignment complete or change its progress.
 
-Marking an assignment 100% complete prevents it appearing in new generated schedules. Existing sessions are labeled for review when their assignment is completed or removed. They are **not automatically canceled or redistributed**. No “minutes saved” claims or immediate alternative-task suggestions are made in this increment. Recovery Mode, automatic completion proposals, before/after comparisons, and “Keep My Free Time” remain follow-up work.
+Marking an assignment 100% complete prevents it appearing in new generated schedules. Existing sessions are labeled for review when their assignment is completed or removed. They are **not automatically canceled or redistributed**. No “minutes saved” claims or immediate alternative-task suggestions are made in this increment. Recovery now supports explicit before/after comparison and approval. Automatic completion proposals and “Keep My Free Time” remain follow-up work.
 
 Other limits: no drag/drop, calendar-provider sync, nonweekly recurrence, per-event zones, or automatic workload learning. Historical proposals/sessions are retained; no automatic retention job is included. Existing accepted-session conflicts are advisory and require explicit cancellation. This release does not send assignment text to an additional AI service.
 

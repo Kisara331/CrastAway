@@ -1,5 +1,6 @@
+import { RecoveryPanel, RecoveryChanges } from "./RecoveryPanel";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   addDays,
   calendarApi,
@@ -25,6 +26,10 @@ import {
 import "./calendar.css";
 
 export default function CalendarPage() {
+  const location = useLocation();
+  const [recoveryOpen, setRecoveryOpen] = useState(
+    () => new URLSearchParams(location.search).get("recovery") === "1",
+  );
   const [anchor, setAnchor] = useState(() =>
     todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone),
   );
@@ -74,6 +79,7 @@ export default function CalendarPage() {
         if (!canceled) {
           setData(result);
           setProposal(result.proposal);
+          if (result.proposal?.data.mode === "recovery") setRecoveryOpen(false);
         }
       })
       .catch((e) => {
@@ -100,14 +106,15 @@ export default function CalendarPage() {
       setBusy(false);
     }
   }
-  async function preview() {
+  async function preview(mode: "week" | "recovery" = "week") {
     setBusy(true);
     setError("");
     try {
       const today = todayInZone(zone);
-      const start = anchor < today ? today : anchor;
-      const result = await calendarApi.preview(start);
+      const start = mode === "recovery" || anchor < today ? today : anchor;
+      const result = await calendarApi.preview(start, mode);
       setProposal(result);
+      setRecoveryOpen(false);
       setAnchor(start);
       setView("week");
       setNotice("Preview ready. Your accepted schedule has not changed.");
@@ -142,6 +149,13 @@ export default function CalendarPage() {
         </div>
         {enabled && (
           <div className="calendar-actions">
+            <button
+              className="secondary"
+              disabled={loading || busy}
+              onClick={() => setRecoveryOpen(true)}
+            >
+              I'm Falling Behind
+            </button>
             <button
               className="secondary"
               disabled={loading || busy}
@@ -213,22 +227,35 @@ export default function CalendarPage() {
               {data.preferences.sessionMinutes} min sessions
             </span>
           </div>
+          {recoveryOpen && (
+            <RecoveryPanel
+              busy={busy}
+              preview={() => void preview("recovery")}
+              close={() => setRecoveryOpen(false)}
+            />
+          )}
           {proposal && (
             <section className="calendar-preview" aria-label="Schedule preview">
               <div className="calendar-header">
                 <div>
-                  <p className="eyebrow">PREVIEW · NOT YET ACCEPTED</p>
+                  <p className="eyebrow">
+                    {proposal.data.mode === "recovery"
+                      ? "RECOVERY PREVIEW · NOT YET APPLIED"
+                      : "PREVIEW · NOT YET ACCEPTED"}
+                  </p>
                   <h2>
                     {dayLabel(proposal.data.from)} –{" "}
                     {dayLabel(proposal.data.to)}
                   </h2>
                   <p>
-                    {durationLabel(proposal.data.totalMinutes)} of new study
+                    {durationLabel(proposal.data.totalMinutes)} of planned study
                     time · {proposal.data.coveredAssignments} assignments
                   </p>
                 </div>
                 <span className="text-sm">
-                  Existing accepted sessions stay in place.
+                  {proposal.data.mode === "recovery"
+                    ? "Review the changes below before applying."
+                    : "Existing accepted sessions stay in place."}
                 </span>
               </div>
               <p className="text-sm my-3">
@@ -236,6 +263,7 @@ export default function CalendarPage() {
                 Your commitments stay protected. Preview expires after 15
                 minutes.
               </p>
+              <RecoveryChanges proposal={proposal} />
               {proposal.data.warnings.map((w) => (
                 <p key={w} className="calendar-warning">
                   {w}
@@ -258,7 +286,7 @@ export default function CalendarPage() {
               )}
               <details>
                 <summary className="font-semibold cursor-pointer">
-                  All proposed sessions ({proposal.data.sessions.length})
+                  New or replacement sessions ({proposal.data.sessions.length})
                 </summary>
                 <ul className="calendar-unscheduled">
                   {proposal.data.sessions.map((s, i) => (
@@ -274,14 +302,19 @@ export default function CalendarPage() {
               </details>
               {!proposal.data.sessions.length && (
                 <p className="my-3">
-                  No new study sessions fit. Review the unscheduled work and
-                  your availability, or keep your current schedule.
+                  No new study sessions are proposed. Review any removals,
+                  unscheduled work and your availability, or keep your current
+                  schedule.
                 </p>
               )}
               <div className="calendar-actions mt-4">
                 <button
                   className="primary"
-                  disabled={busy || !proposal.data.sessions.length}
+                  disabled={
+                    busy ||
+                    (!proposal.data.sessions.length &&
+                      !proposal.data.cancelIds?.length)
+                  }
                   onClick={() =>
                     void action(
                       () => calendarApi.accept(proposal.id),
@@ -289,7 +322,9 @@ export default function CalendarPage() {
                     )
                   }
                 >
-                  Accept Schedule
+                  {proposal.data.mode === "recovery"
+                    ? "Apply Recovery Plan"
+                    : "Accept Schedule"}
                 </button>
                 <button
                   className="secondary"
@@ -308,7 +343,9 @@ export default function CalendarPage() {
                     )
                   }
                 >
-                  Cancel Preview
+                  {proposal.data.mode === "recovery"
+                    ? "Keep Current Schedule"
+                    : "Cancel Preview"}
                 </button>
               </div>
             </section>
@@ -418,7 +455,11 @@ export default function CalendarPage() {
                         className="calendar-block calendar-study"
                         onClick={() => setSelected(s)}
                       >
-                        <small>Accepted study · {s.status}</small>
+                        <small>
+                          {proposal?.data.cancelIds?.includes(s.id)
+                            ? "Will be canceled if approved"
+                            : `Accepted study · ${s.status}`}
+                        </small>
                         <strong>{s.title}</strong>
                         <span>
                           {timeLabel(s.starts_at, zone)}–
@@ -564,8 +605,9 @@ export default function CalendarPage() {
                     onClick={() =>
                       void action(async () => {
                         await calendarApi.session(selected.id, "missed");
+                        setRecoveryOpen(true);
                         setSelected(null);
-                      }, "Session marked missed. Generate My Week to plan your remaining work.")
+                      }, "Session marked missed. Recovery Mode can help you find another study window.")
                     }
                   >
                     {selected.status === "active"

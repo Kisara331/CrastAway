@@ -44,10 +44,36 @@ export type Session = {
   actual_start?: string;
   actual_end?: string;
 };
+export type RecoverySummary = {
+  remainingMinutes: number;
+  availableMinutes: number;
+  newCapacityMinutes: number;
+  missedCount: number;
+  conflictCount: number;
+  overdueCount: number;
+  unscheduledMinutes: number;
+};
 export type Proposal = {
   id: string;
   expires_at: string;
   data: {
+    mode?: "recovery";
+    cancelIds?: string[];
+    summary?: RecoverySummary;
+    changes?: {
+      added: Session[];
+      removed: Session[];
+      moved: { before: Session; after: Session }[];
+      unchanged: number;
+    };
+    priorities?: {
+      assignmentId: string;
+      title: string;
+      due: string;
+      remainingMinutes: number;
+      scheduledMinutes: number;
+      unscheduledMinutes: number;
+    }[];
     from: string;
     to: string;
     timezone: string;
@@ -93,10 +119,17 @@ export const calendarApi = {
         (occurrence ? `?occurrence=${occurrence}` : ""),
       { method: "DELETE" },
     ),
-  preview: (from: string) =>
+  recovery: () =>
+    request<{
+      from: string;
+      to: string;
+      summary: RecoverySummary;
+      warnings: string[];
+    }>("/calendar/recovery"),
+  preview: (from: string, mode: "week" | "recovery" = "week") =>
     request<Proposal>("/calendar/proposals", {
       method: "POST",
-      body: JSON.stringify({ from }),
+      body: JSON.stringify({ from, mode }),
     }),
   accept: (id: string) =>
     request(`/calendar/proposals/${id}/accept`, { method: "POST" }),

@@ -47,6 +47,23 @@ async function mockCalendar(page: Page) {
     expect(req.headers().authorization).toMatch(/^Bearer /);
     if (path.endsWith("/status"))
       return route.fulfill({ json: { enabled: true } });
+    if (path.endsWith("/recovery"))
+      return route.fulfill({
+        json: {
+          from: today,
+          to: addDays(today, 6),
+          summary: {
+            remainingMinutes: 240,
+            availableMinutes: 120,
+            newCapacityMinutes: 120,
+            missedCount: 1,
+            conflictCount: 1,
+            overdueCount: 0,
+            unscheduledMinutes: 120,
+          },
+          warnings: ["A missed session needs a new plan."],
+        },
+      });
     if (path.endsWith("/preferences")) {
       preferences = req.postDataJSON();
       return route.fulfill({ json: preferences });
@@ -73,11 +90,50 @@ async function mockCalendar(page: Page) {
           ],
         },
       };
+      if (req.postDataJSON().mode === "recovery") {
+        const before = sessions.find((s) => s.status === "planned");
+        const after = {
+          ...draft,
+          starts_at: addDays(today, 1) + "T14:00:00Z",
+          ends_at: addDays(today, 1) + "T14:45:00Z",
+        };
+        Object.assign(proposal.data, {
+          mode: "recovery",
+          sessions: [after],
+          cancelIds: before ? [before.id] : [],
+          summary: {
+            remainingMinutes: 240,
+            availableMinutes: 120,
+            newCapacityMinutes: 120,
+            missedCount: 1,
+            conflictCount: 1,
+            overdueCount: 0,
+            unscheduledMinutes: 195,
+          },
+          changes: {
+            added: before ? [] : [after],
+            removed: [],
+            moved: before ? [{ before, after }] : [],
+            unchanged: 0,
+          },
+          priorities: [],
+        });
+      }
       return route.fulfill({ json: proposal });
     }
     if (path.endsWith("/accept")) {
       accepted++;
-      sessions.push({ ...draft, id: "session-1", status: "planned" });
+      for (const id of proposal?.data.cancelIds || []) {
+        const old = sessions.find((s) => s.id === id);
+        if (old) old.status = "canceled";
+      }
+      sessions.push(
+        ...proposal.data.sessions.map((s: any, i: number) => ({
+          ...s,
+          id: `session-${accepted}-${i}`,
+          status: "planned",
+        })),
+      );
       proposal = null;
       return route.fulfill({ json: { accepted: true } });
     }
@@ -260,4 +316,58 @@ test("calendar supports mobile agenda, keyboard dialogs, retry, and stale previe
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
+});
+
+test("Recovery Mode is reachable from dashboard and requires review before replacing accepted sessions", async ({
+  page,
+}) => {
+  const state = await mockCalendar(page);
+  await login(page);
+  await page
+    .getByRole("link", { name: "I'm Falling Behind", exact: true })
+    .click();
+  const panel = page.getByRole("region", {
+    name: "Recovery Mode",
+    exact: true,
+  });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("4 hr");
+  await expect(panel).toContainText("2 hr");
+  await panel.getByRole("button", { name: "Keep Current Schedule" }).click();
+  await expect(panel).not.toBeVisible();
+  await page.getByRole("button", { name: "Generate My Week" }).click();
+  await page.getByRole("button", { name: "Accept Schedule" }).click();
+  expect(state.accepted()).toBe(1);
+  const original = state.sessions[0];
+  await page
+    .getByRole("button", { name: "I'm Falling Behind", exact: true })
+    .click();
+  await panel.getByRole("button", { name: "Preview Recovery Plan" }).click();
+  const preview = page.getByRole("region", { name: "Schedule preview" });
+  await expect(
+    preview.getByText("Rescheduled (1)", { exact: true }),
+  ).toBeVisible();
+  await expect(preview.getByText(/Before:/)).toBeVisible();
+  await expect(preview.getByText(/After:/)).toBeVisible();
+  await page.screenshot({
+    path: "test-results/recovery-preview.png",
+    fullPage: true,
+    animations: "disabled",
+  });
+  expect(original.status).toBe("planned");
+  await preview.getByRole("button", { name: "Keep Current Schedule" }).click();
+  expect(original.status).toBe("planned");
+  await page
+    .getByRole("button", { name: "I'm Falling Behind", exact: true })
+    .click();
+  await panel.getByRole("button", { name: "Preview Recovery Plan" }).click();
+  await page.reload();
+  await expect(
+    preview.getByRole("button", { name: "Apply Recovery Plan" }),
+  ).toBeVisible();
+  await preview.getByRole("button", { name: "Apply Recovery Plan" }).click();
+  await expect(preview).not.toBeVisible();
+  expect(original.status).toBe("canceled");
+  expect(state.sessions.filter((s) => s.status === "planned")).toHaveLength(1);
+  expect(state.accepted()).toBe(2);
 });
