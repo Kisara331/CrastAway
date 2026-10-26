@@ -115,9 +115,15 @@ export function occurs(event, date) {
 }
 export function expandEvents(events, from, to, zone) {
   const result = [];
-  for (let date = plusDays(from, -1); date <= to; date = plusDays(date, 1)) {
+  for (
+    let date = plusDays(from, -2);
+    date <= plusDays(to, 2);
+    date = plusDays(date, 1)
+  ) {
     for (const row of events) {
       const e = row.data;
+      if (e.source !== "class" && (date < plusDays(from, -1) || date > to))
+        continue;
       if (!occurs(e, date)) continue;
       const override = e.exceptions?.[date];
       if (override === null) continue;
@@ -127,9 +133,30 @@ export function expandEvents(events, from, to, zone) {
         occurrence: date,
         title: current.title,
         category: current.category,
-        ...interval(date, current.start, current.end, zone),
-        source: "manual",
+        ...interval(date, current.start, current.end, e.timezone || zone),
+        source: e.source || "manual",
+        ...(e.source === "class"
+          ? {
+              classId: e.classId,
+              color: e.color,
+              location: e.location,
+              timezone: e.timezone,
+            }
+          : {}),
       });
+      if (e.clipUntil)
+        result[result.length - 1].end = Math.min(
+          result[result.length - 1].end,
+          timestamp(plusDays(e.clipUntil, 1), "00:00", e.timezone || zone),
+        );
+      if (e.source === "class") {
+        const last = result[result.length - 1];
+        if (
+          last.start >= timestamp(plusDays(to, 1), "00:00", zone) ||
+          last.end <= timestamp(plusDays(from, -1), "00:00", zone)
+        )
+          result.pop();
+      }
     }
   }
   return result;

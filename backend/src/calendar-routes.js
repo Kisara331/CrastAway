@@ -1,8 +1,9 @@
+import { transaction } from "./calendar-transaction.js";
+import { classEvents } from "./academics.js";
 import { adaptiveAnalysis, adaptivePlan } from "./adaptive.js";
 import { recoveryPlan } from "./recovery.js";
 import { randomUUID, createHash } from "node:crypto";
 import {
-  defaultPreferences,
   preferencesSchema,
   eventSchema,
   dateSchema,
@@ -32,34 +33,7 @@ const parse = (schema, value) => {
 const hash = (value) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
-// A row lock serializes calendar changes per user, including acceptance from two tabs.
-async function transaction(db, userId, fn) {
-  async function run(client) {
-    await client.query(
-      "INSERT INTO calendar_accounts(user_id,preferences) VALUES ($1,$2) ON CONFLICT DO NOTHING",
-      [userId, JSON.stringify(defaultPreferences())],
-    );
-    await client.query(
-      "SELECT user_id FROM calendar_accounts WHERE user_id=$1 FOR UPDATE",
-      [userId],
-    );
-    return fn(client);
-  }
-  if (db.transaction) return db.transaction(run); // Disposable PGlite test adapter.
-  const client = await db.connect();
-  try {
-    await client.query("BEGIN");
-    const result = await run(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-async function context(db, userId) {
+async function context(db, userId, classesEnabled) {
   const preferences = (
     await db.query(
       "SELECT preferences FROM calendar_accounts WHERE user_id=$1",
@@ -84,6 +58,7 @@ async function context(db, userId) {
       [userId],
     )
   ).rows;
+  if (classesEnabled) events.push(...(await classEvents(db, userId)));
   return { preferences, events, sessions, assignments };
 }
 function adaptiveTarget(c, value) {
@@ -115,6 +90,7 @@ export function addCalendarRoutes(
   db,
   enabled = false,
   clock = () => Date.now(),
+  classesEnabled = false,
 ) {
   app.get("/api/calendar/status", (_req, res) => res.json({ enabled }));
   if (!enabled) return;
@@ -136,7 +112,7 @@ export function addCalendarRoutes(
     return req.params.id;
   };
   route("get", "", async (req, client) => {
-    const c = await context(client, req.userId);
+    const c = await context(client, req.userId, classesEnabled);
     const from = parse(dateSchema, req.query.from),
       to = parse(dateSchema, req.query.to);
     if (to < from || to > plusDays(from, 42))
@@ -240,7 +216,7 @@ export function addCalendarRoutes(
       return { id: eventId, data };
     });
   route("get", "/adaptive", async (req, client) => {
-    const c = await context(client, req.userId);
+    const c = await context(client, req.userId, classesEnabled);
     if (c.assignments.length > 500)
       fail(400, "Adaptive scheduling supports up to 500 assignments.");
     const target = adaptiveTarget(c, req.query);
@@ -252,7 +228,7 @@ export function addCalendarRoutes(
     return analysis;
   });
   route("get", "/recovery", async (req, client) => {
-    const c = await context(client, req.userId);
+    const c = await context(client, req.userId, classesEnabled);
     if (c.assignments.length > 500)
       fail(400, "Recovery supports up to 500 assignments.");
     const from = localDate(clock(), c.preferences.timezone);
@@ -265,7 +241,7 @@ export function addCalendarRoutes(
     };
   });
   route("post", "/proposals", async (req, client) => {
-    const c = await context(client, req.userId);
+    const c = await context(client, req.userId, classesEnabled);
     const from =
       req.body?.mode === "adaptive"
         ? localDate(clock(), c.preferences.timezone)
@@ -331,7 +307,7 @@ export function addCalendarRoutes(
     if (!proposal) fail(404, "Proposal not found.");
     if (proposal.accepted)
       fail(409, "This schedule has already been accepted.");
-    const c = await context(client, req.userId);
+    const c = await context(client, req.userId, classesEnabled);
     const acceptanceNow = clock();
     if (
       new Date(proposal.expires_at).getTime() <= acceptanceNow ||

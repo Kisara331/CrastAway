@@ -12,10 +12,12 @@ export function CalendarDialog({
   title,
   close,
   children,
+  busy = false,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -25,12 +27,20 @@ export function CalendarDialog({
     <dialog
       ref={ref}
       className="calendar-dialog"
-      onCancel={close}
+      onCancel={(e) => {
+        if (busy) e.preventDefault();
+        else close();
+      }}
       aria-label={title}
     >
       <div className="flex items-start justify-between gap-4 mb-5">
         <h2>{title}</h2>
-        <button className="secondary" onClick={close} aria-label="Close dialog">
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={close}
+          aria-label="Close dialog"
+        >
           Close
         </button>
       </div>

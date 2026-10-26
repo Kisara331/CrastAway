@@ -26,6 +26,11 @@ export type CalendarEvent = {
   data: EventData & { exceptions?: Record<string, EventData | null> };
 };
 export type Occurrence = {
+  source?: string;
+  classId?: string;
+  color?: string;
+  location?: string;
+  timezone?: string;
   id: string;
   occurrence: string;
   title: string;

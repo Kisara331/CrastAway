@@ -2,7 +2,7 @@ import { AdaptiveReview, adaptiveAcceptLabel } from "./AdaptiveScheduling";
 import type { AdaptiveTarget } from "../calendar";
 import { RecoveryPanel, RecoveryChanges } from "./RecoveryPanel";
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   addDays,
   calendarApi,
@@ -39,6 +39,7 @@ export default function CalendarPage({
   const [anchor, setAnchor] = useState(() =>
     todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone),
   );
+  const navigate = useNavigate();
   const [view, setView] = useState<"day" | "week" | "month">("week");
   const [data, setData] = useState<CalendarData | null>(null),
     [enabled, setEnabled] = useState<boolean | null>(null);
@@ -445,10 +446,18 @@ export default function CalendarPage({
                     key: "e" + e.id + e.occurrence,
                     node: (
                       <button
-                        className={`calendar-block event-${e.category}`}
-                        onClick={() => openEvent(e)}
+                        className={`calendar-block event-${e.category} ${e.source === "class" ? "class-color-" + e.color : ""}`}
+                        onClick={() => {
+                          if (e.source === "class")
+                            navigate("/classes?class=" + e.classId);
+                          else openEvent(e);
+                        }}
                       >
-                        <small>Manual · {e.category}</small>
+                        <small>
+                          {e.source === "class"
+                            ? "My Classes · view class"
+                            : "Manual · " + e.category}
+                        </small>
                         <strong>{e.title}</strong>
                         <span>
                           {timeLabel(e.start, zone)}–{timeLabel(e.end, zone)}

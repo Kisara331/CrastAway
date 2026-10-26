@@ -1,3 +1,4 @@
+import { addAcademicRoutes } from "./academics.js";
 import { addCalendarRoutes } from "./calendar-routes.js";
 import { addPlanningRoutes } from "./planning-routes.js";
 import express from "express";
@@ -25,10 +26,33 @@ export function createApp({
   assistant = null,
   planningProvider = null,
   calendarEnabled = false,
+  classesEnabled = false,
   calendarClock,
   origins = "http://localhost:5173",
 }) {
   const app = express();
+  const selected = selectFields + (classesEnabled ? ", class_id" : "");
+  async function validateClass(req, res) {
+    if (!Object.hasOwn(req.body, "class_id")) return true;
+    if (!classesEnabled) {
+      res.status(409).json({ error: "My Classes is not enabled." });
+      return false;
+    }
+    if (req.body.class_id === null) return true;
+    if (!validId(req.body.class_id)) {
+      res.status(400).json({ error: "Invalid class ID." });
+      return false;
+    }
+    const found = await db.query(
+      "SELECT id FROM academic_classes WHERE id=$1 AND user_id=$2",
+      [req.body.class_id, req.userId],
+    );
+    if (!found.rows.length) {
+      res.status(404).json({ error: "Class not found." });
+      return false;
+    }
+    return true;
+  }
   app.disable("x-powered-by");
   app.use(cors({ origin: origins.split(",").map((s) => s.trim()) }));
   app.use((req, res, next) => {
@@ -46,10 +70,11 @@ export function createApp({
   });
   app.use("/api", requireAuth(verifyUser), express.json({ limit: "16kb" }));
   addPlanningRoutes(app, db, planningProvider);
-  addCalendarRoutes(app, db, calendarEnabled, calendarClock);
+  addAcademicRoutes(app, db, classesEnabled, calendarEnabled);
+  addCalendarRoutes(app, db, calendarEnabled, calendarClock, classesEnabled);
   app.get("/api/assignments", async (req, res) => {
     const result = await db.query(
-      `SELECT ${selectFields} FROM assignments WHERE user_id=$1 ORDER BY due, created_at`,
+      `SELECT ${selected} FROM assignments WHERE user_id=$1 ORDER BY due, created_at`,
       [req.userId],
     );
     res.json(result.rows);
@@ -59,10 +84,15 @@ export function createApp({
       return res
         .status(400)
         .json({ error: "Check your assignment fields and try again." });
+    if (!(await validateClass(req, res))) return;
     try {
       const result = await db.query(
-        `INSERT INTO assignments (${fields}, user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${selectFields}`,
-        [...params(req.body), req.userId],
+        `INSERT INTO assignments (${fields}, user_id${classesEnabled ? ",class_id" : ""}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9${classesEnabled ? ",$10" : ""}) RETURNING ${selected}`,
+        [
+          ...params(req.body),
+          req.userId,
+          ...(classesEnabled ? [req.body.class_id ?? null] : []),
+        ],
       );
       res.status(201).json(result.rows[0]);
     } catch (err) {
@@ -82,10 +112,17 @@ export function createApp({
       return res
         .status(400)
         .json({ error: "Check your assignment fields and try again." });
+    if (!(await validateClass(req, res))) return;
     const result = await db.query(
-      `UPDATE assignments SET title=$2,course=$3,due=$4,hours=$5,difficulty=$6,weight=$7,progress=$8
-       WHERE id=$1 AND user_id=$9 RETURNING ${selectFields}`,
-      [...params(req.body), req.userId],
+      `UPDATE assignments SET title=$2,course=$3,due=$4,hours=$5,difficulty=$6,weight=$7,progress=$8${classesEnabled ? ",class_id=CASE WHEN $10 THEN $11::uuid ELSE class_id END" : ""}
+       WHERE id=$1 AND user_id=$9 RETURNING ${selected}`,
+      [
+        ...params(req.body),
+        req.userId,
+        ...(classesEnabled
+          ? [Object.hasOwn(req.body, "class_id"), req.body.class_id ?? null]
+          : []),
+      ],
     );
     if (!result.rows.length)
       return res.status(404).json({ error: "Assignment not found." });

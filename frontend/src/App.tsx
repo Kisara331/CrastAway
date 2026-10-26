@@ -1,3 +1,5 @@
+import ClassesPage from "./components/ClassesPage";
+import { academicApi, type Academics } from "./academics";
 import { ThemeToggle } from "./Theme";
 import AdaptiveScheduling from "./components/AdaptiveScheduling";
 import type { AdaptiveTarget } from "./calendar";
@@ -7,7 +9,7 @@ import Brand from "./components/Brand";
 import Icon from "./components/Icon";
 import type { IconName } from "./components/Icon";
 import MomentumCard from "./components/MomentumCard";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   buildStudyPlan,
   daysUntil,
@@ -41,6 +43,39 @@ const emptyAssignment = (): Assignment => ({
 export default function App() {
   const { session } = useAuth();
   const page = useLocation().pathname;
+  const [academicEnabled, setAcademicEnabled] = useState(false);
+  const [academic, setAcademic] = useState<Academics>({
+    semesters: [],
+    classes: [],
+    activeSemesterId: null,
+  });
+  const [academicError, setAcademicError] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [groupClasses, setGroupClasses] = useState(false);
+  useEffect(() => {
+    let canceled = false;
+    academicApi
+      .status()
+      .then(async (status) => {
+        if (canceled || status.enabled !== true) return;
+        setAcademicEnabled(true);
+        const value = await academicApi.list();
+        if (!canceled) setAcademic(value);
+      })
+      .catch((e) => {
+        if (!canceled) setAcademicError(e.message);
+      });
+    return () => {
+      canceled = true;
+    };
+  }, []);
+  async function refreshAcademic() {
+    const value = await academicApi.list();
+    setAcademic(value);
+    setRetry((n) => n + 1);
+    setCalendarRevision((n) => n + 1);
+    setAcademicError("");
+  }
   const [calendarEnabled, setCalendarEnabled] = useState(false);
   const [adaptiveTarget, setAdaptiveTarget] = useState<AdaptiveTarget | null>(
     null,
@@ -129,6 +164,10 @@ export default function App() {
   const shown = rankAssignments(
     assignments.filter(
       (a) =>
+        (!classFilter ||
+          (classFilter === "unlinked"
+            ? !a.class_id
+            : a.class_id === classFilter)) &&
         (!course || a.course === course) &&
         (!urgency ||
           (urgency === "overdue"
@@ -147,6 +186,22 @@ export default function App() {
     ),
     now,
   );
+  const classLabel = (id?: string | null) => {
+    const c = academic.classes.find((c) => c.id === id);
+    return c
+      ? c.code +
+          " — " +
+          c.name +
+          " · " +
+          (academic.semesters.find((s) => s.id === c.semester_id)?.name || "")
+      : "Without a class";
+  };
+  if (groupClasses && academicEnabled)
+    shown.sort(
+      (a, b) =>
+        classLabel(a.class_id).localeCompare(classLabel(b.class_id)) ||
+        (a.class_id || "").localeCompare(b.class_id || ""),
+    );
   const plan = buildStudyPlan(assignments, budget, now);
   async function save(a: Assignment) {
     if (busy) return;
@@ -212,6 +267,9 @@ export default function App() {
           {[
             ["/dashboard", "Dashboard", "home"],
             ["/assignments", "Assignments", "assignments"],
+            ...(academicEnabled
+              ? [["/classes", "My Classes", "assignments"]]
+              : []),
             ...(calendarEnabled ? [["/calendar", "Calendar", "calendar"]] : []),
             ["/planner", "AI Study Planner", "spark"],
             ["/settings", "Account Settings", "settings"],
@@ -259,6 +317,23 @@ export default function App() {
             })}
           </span>
         </div>
+        {academicEnabled && page === "/dashboard" && (
+          <p className="mb-5 text-sm text-stone-600">
+            <Link className="text-link" to="/classes">
+              {academic.semesters.find(
+                (s) => s.id === academic.activeSemesterId,
+              )?.name || "Choose your active semester"}
+            </Link>{" "}
+            ·{" "}
+            {
+              academic.classes.filter(
+                (c) =>
+                  c.semester_id === academic.activeSemesterId && !c.archived,
+              ).length
+            }{" "}
+            active classes
+          </p>
+        )}
         {(page === "/dashboard" || page === "/assignments") && (
           <>
             <div className="page-heading">
@@ -462,6 +537,42 @@ export default function App() {
                       Priority order · most urgent first
                     </span>
                   </div>
+                  {academicEnabled && (
+                    <div className="calendar-actions mt-4">
+                      <label>
+                        Filter by class
+                        <select
+                          value={classFilter}
+                          onChange={(e) => setClassFilter(e.target.value)}
+                        >
+                          <option value="">
+                            All classes and legacy assignments
+                          </option>
+                          <option value="unlinked">Without a class</option>
+                          {academic.classes.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.code} — {c.name} ·{" "}
+                              {
+                                academic.semesters.find(
+                                  (s) => s.id === c.semester_id,
+                                )?.name
+                              }
+                              {c.archived ? " (archived)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input
+                          className="w-4"
+                          type="checkbox"
+                          checked={groupClasses}
+                          onChange={(e) => setGroupClasses(e.target.checked)}
+                        />
+                        Group by class
+                      </label>
+                    </div>
+                  )}
                   <div className="filter-toolbar">
                     <input
                       aria-label="Search assignments"
@@ -533,93 +644,119 @@ export default function App() {
                     </div>
                   )}
                   <div className="assignment-stack">
-                    {shown.map((a) => (
-                      <article
-                        key={a.id}
-                        className={
-                          "assignment-card" +
-                          (a.progress === 100
-                            ? " is-complete"
-                            : daysUntil(a.due, now) <= 1
-                              ? " is-urgent"
-                              : "")
-                        }
-                      >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0">
-                            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                              {a.course}
-                            </p>
-                            <h3 className="break-words font-semibold">
-                              {a.title}
+                    {shown.map((a, index) => (
+                      <Fragment key={a.id}>
+                        {groupClasses &&
+                          academicEnabled &&
+                          (index === 0 ||
+                            shown[index - 1].class_id !== a.class_id) && (
+                            <h3 className="pt-4 font-semibold">
+                              {classLabel(a.class_id)}
                             </h3>
+                          )}
+                        <article
+                          key={a.id}
+                          className={
+                            "assignment-card" +
+                            (a.progress === 100
+                              ? " is-complete"
+                              : daysUntil(a.due, now) <= 1
+                                ? " is-urgent"
+                                : "")
+                          }
+                        >
+                          {academicEnabled && a.class_id && (
+                            <p
+                              className={
+                                "class-tag class-color-" +
+                                (academic.classes.find(
+                                  (c) => c.id === a.class_id,
+                                )?.color || "sage")
+                              }
+                            >
+                              <Link to={"/classes?class=" + a.class_id}>
+                                {academic.classes.find(
+                                  (c) => c.id === a.class_id,
+                                )?.name || "Linked class"}
+                              </Link>
+                            </p>
+                          )}
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="min-w-0">
+                              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                                {a.course}
+                              </p>
+                              <h3 className="break-words font-semibold">
+                                {a.title}
+                              </h3>
+                            </div>
+                            <span
+                              className={`badge ${a.progress === 100 ? "complete" : daysUntil(a.due, now) <= 1 ? "urgent" : ""}`}
+                            >
+                              {a.progress === 100
+                                ? "Completed"
+                                : dueLabel(a.due, now)}
+                            </span>
                           </div>
-                          <span
-                            className={`badge ${a.progress === 100 ? "complete" : daysUntil(a.due, now) <= 1 ? "urgent" : ""}`}
-                          >
-                            {a.progress === 100
-                              ? "Completed"
-                              : dueLabel(a.due, now)}
-                          </span>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-500">
-                          <span>
-                            Due{" "}
-                            {new Date(`${a.due}T00:00:00`).toLocaleDateString(
-                              undefined,
-                              {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                              },
-                            )}
-                          </span>
-                          <span>{hoursLabel(remainingHours(a))} left</span>
-                          <span>Difficulty {a.difficulty}/5</span>
-                          <span>{a.weight}% of grade</span>
-                        </div>
-                        <div className="mt-4 flex items-center gap-3">
-                          <progress
-                            className="h-1.5 flex-1"
-                            value={a.progress}
-                            max="100"
-                            aria-label={`${a.title} progress`}
-                          />
-                          <span className="text-xs text-stone-500">
-                            {a.progress}%
-                          </span>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
-                          <button
-                            className="text-emerald-800"
-                            disabled={busy || loading}
-                            onClick={() => setEditing(a)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="text-emerald-800"
-                            disabled={busy || loading}
-                            onClick={() => {
-                              void save({
-                                ...a,
-                                progress: a.progress === 100 ? 0 : 100,
-                              });
-                            }}
-                          >
-                            {a.progress === 100 ? "Reopen" : "Mark complete"}
-                          </button>
-                          <button
-                            className="text-stone-500"
-                            disabled={busy || loading}
-                            onClick={() => {
-                              void remove(a);
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </article>
+                          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-500">
+                            <span>
+                              Due{" "}
+                              {new Date(`${a.due}T00:00:00`).toLocaleDateString(
+                                undefined,
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                },
+                              )}
+                            </span>
+                            <span>{hoursLabel(remainingHours(a))} left</span>
+                            <span>Difficulty {a.difficulty}/5</span>
+                            <span>{a.weight}% of grade</span>
+                          </div>
+                          <div className="mt-4 flex items-center gap-3">
+                            <progress
+                              className="h-1.5 flex-1"
+                              value={a.progress}
+                              max="100"
+                              aria-label={`${a.title} progress`}
+                            />
+                            <span className="text-xs text-stone-500">
+                              {a.progress}%
+                            </span>
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
+                            <button
+                              className="text-emerald-800"
+                              disabled={busy || loading}
+                              onClick={() => setEditing(a)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="text-emerald-800"
+                              disabled={busy || loading}
+                              onClick={() => {
+                                void save({
+                                  ...a,
+                                  progress: a.progress === 100 ? 0 : 100,
+                                });
+                              }}
+                            >
+                              {a.progress === 100 ? "Reopen" : "Mark complete"}
+                            </button>
+                            <button
+                              className="text-stone-500"
+                              disabled={busy || loading}
+                              onClick={() => {
+                                void remove(a);
+                              }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </article>
+                      </Fragment>
                     ))}
                   </div>
                 </section>
@@ -743,6 +880,34 @@ export default function App() {
             }}
           />
         )}
+        {page === "/classes" &&
+          (academicEnabled ? (
+            <>
+              {academicError && (
+                <p className="error-message" role="alert">
+                  {academicError}
+                  <button
+                    className="secondary"
+                    onClick={() =>
+                      void refreshAcademic().catch((e) =>
+                        setAcademicError(e.message),
+                      )
+                    }
+                  >
+                    Retry classes
+                  </button>
+                </p>
+              )}
+              <ClassesPage
+                data={academic}
+                assignments={assignments}
+                refresh={refreshAcademic}
+                onEdit={setEditing}
+              />
+            </>
+          ) : (
+            <p className="panel">My Classes is not enabled on this service.</p>
+          ))}
         {page === "/settings" && <AccountPage />}
         <footer className="mt-8 flex flex-wrap justify-between gap-3 text-xs text-stone-500">
           <p>CrastAway · Less procrastination. More progress.</p>
@@ -773,6 +938,7 @@ export default function App() {
           key={editing.id}
           initial={editing}
           courses={courses}
+          classes={academicEnabled ? academic.classes : undefined}
           onSave={save}
           busy={busy}
           saveError={writeError}

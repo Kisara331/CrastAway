@@ -12,7 +12,7 @@ export const pool = new Pool({
 
 export async function initializeDatabase(
   db = pool,
-  { calendarEnabled = false } = {},
+  { calendarEnabled = false, classesEnabled = false } = {},
 ) {
   await db.query(`
     CREATE TABLE IF NOT EXISTS assignments (
@@ -39,6 +39,13 @@ export async function initializeDatabase(
       "utf8",
     ),
   );
+  if (classesEnabled)
+    await db.query(
+      await readFile(
+        new URL("../migrations/004_academics.sql", import.meta.url),
+        "utf8",
+      ),
+    );
   if (calendarEnabled)
     await db.query(
       await readFile(

@@ -23,10 +23,12 @@ try {
     model: process.env.OPENAI_MODEL,
   });
   const calendarEnabled = process.env.CALENDAR_ENABLED === "true";
-  await initializeDatabase(pool, { calendarEnabled });
+  const classesEnabled = process.env.CLASSES_ENABLED === "true";
+  await initializeDatabase(pool, { calendarEnabled, classesEnabled });
   const app = createApp({
     db: pool,
     calendarEnabled,
+    classesEnabled,
     verifyUser,
     assistant,
     planningProvider: createPlanningProvider({

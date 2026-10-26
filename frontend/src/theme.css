@@ -376,3 +376,39 @@ dialog {
   color: var(--ink-muted);
   opacity: 1;
 }
+
+/* Course hues identify classes without using color as the only label. */
+.class-color-sage {
+  --class-color: #789868;
+}
+.class-color-teal {
+  --class-color: #429b8c;
+}
+.class-color-blue {
+  --class-color: #789dce;
+}
+.class-color-plum {
+  --class-color: #ad88c6;
+}
+.class-color-amber {
+  --class-color: #c39b49;
+}
+.class-color-rose {
+  --class-color: #c585a1;
+}
+.class-card,
+.class-tag {
+  border-left: 4px solid var(--class-color);
+}
+.class-tag {
+  padding-left: 0.7rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.8rem;
+  color: var(--ink-accent);
+}
+.calendar-block[class*="class-color-"] {
+  border-left-color: var(--class-color);
+}
+.class-card {
+  min-width: 0;
+}
