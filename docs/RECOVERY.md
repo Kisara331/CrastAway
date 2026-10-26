@@ -2,7 +2,7 @@
 
 ## Scope and integration
 
-Recovery Mode is complete for this increment. It builds on the existing calendar and proposal system rather than replacing them. Stage 2 early-completion suggestions now extend this proposal system; see [Adaptive Scheduling](ADAPTIVE.md). Dark mode and classes/terms remain future stages.
+Recovery Mode is complete for this increment. It builds on the existing calendar and proposal system rather than replacing them. Stage 2 early-completion suggestions now extend this proposal system; see [Adaptive Scheduling](ADAPTIVE.md). Stage 3 [themes](THEMES.md) are available; classes/terms remain a future stage.
 
 The Dashboard links to `/calendar?recovery=1` with **I'm Falling Behind**. Calendar has the same action. Opening it retrieves an analysis without modifying sessions. Marking a session missed/unfinished opens Recovery Mode after the status has saved. The student can **Preview Recovery Plan**, inspect added/removed/rescheduled sessions and deadline feasibility, then **Apply Recovery Plan** or **Keep Current Schedule**. A pending recovery preview survives refresh. The latter action discards the proposal, not the accepted calendar.
 
@@ -53,7 +53,7 @@ Automated tests use disposable PGlite databases and mocked browser services, not
 
 Recovery is a seven-day greedy plan, not a global optimizer. Passed deadlines remain unscheduled until the student updates them. Active or outside-window sessions are deliberately preserved, even if a new commitment conflicts with them; warnings explain that they need manual attention. Existing manual events are never moved. Tiny gaps can remain unused because the scheduler favors useful study blocks and reserves review time.
 
-Finishing an assignment already excludes it from new schedules; manually invoking Recovery can propose removing its now-unnecessary future sessions in the current window. Stage 2 now adds completion-triggered suggestions, verified immediate-time calculations and explicit free-time choices, with approval before changes; see [Adaptive Scheduling](ADAPTIVE.md). Dark mode and classes/semester management remain deferred.
+Finishing an assignment already excludes it from new schedules; manually invoking Recovery can propose removing its now-unnecessary future sessions in the current window. Stage 2 now adds completion-triggered suggestions, verified immediate-time calculations and explicit free-time choices, with approval before changes; see [Adaptive Scheduling](ADAPTIVE.md). Stage 3 [themes](THEMES.md) are available; classes/semester management remains deferred.
 
 ## Validation recorded
 

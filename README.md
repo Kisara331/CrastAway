@@ -57,4 +57,4 @@ provider quality, and two-account isolation should be verified on staging before
 
 The first CrastAway 2.0 increment adds personal commitments, availability, and a deterministic weekly scheduler with explicit preview approval. It stays disabled by default (`CALENDAR_ENABLED=false`); migration 003 runs only when explicitly enabled.
 
-See [calendar architecture, endpoints, limitations and isolated staging checks](docs/CALENDAR.md). Recovery Mode is implemented behind the calendar flag; see [Recovery Mode](docs/RECOVERY.md). Stage 2 early-completion suggestions are implemented; see [Adaptive Scheduling](docs/ADAPTIVE.md). Dark mode and class/semester management remain future stages.
+See [calendar architecture, endpoints, limitations and isolated staging checks](docs/CALENDAR.md). Recovery Mode is implemented behind the calendar flag; see [Recovery Mode](docs/RECOVERY.md). Stage 2 early-completion suggestions are implemented; see [Adaptive Scheduling](docs/ADAPTIVE.md). Stage 3 Light/Dark/System themes are available; see [Theme behavior and testing](docs/THEMES.md). Class/semester management remains a future stage.

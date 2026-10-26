@@ -270,6 +270,10 @@ test("assignment completion offers all three choices, distinguishes future time,
 test("verified session finish offers a replacement after the break; stale start does not apply and confirmation starts once", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("crastaway-theme", "dark"),
+  );
+  await page.emulateMedia({ colorScheme: "dark" });
   const c = await services(page, true);
   await login(page);
   await page.goto("/calendar");
@@ -305,6 +309,7 @@ test("verified session finish offers a replacement after the break; stale start 
 test("reorganization preview survives refresh, works on mobile, and missed sessions still open Recovery Mode", async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   const c = await services(page, true);
   await login(page);
   await page.goto("/calendar");
@@ -314,6 +319,7 @@ test("reorganization preview survives refresh, works on mobile, and missed sessi
     .click();
   await page.getByRole("button", { name: "Review Freed Study Time" }).click();
   const dialog = page.getByRole("dialog", { name: "Your time, your choice" });
+  await expect(dialog).toHaveCSS("background-color", "rgb(30, 50, 46)");
   await dialog.getByRole("button", { name: "Reorganize My Schedule" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(

@@ -1,11 +1,12 @@
 @import "tailwindcss";
+@import "./theme.css";
 @theme {
   --font-sans:
     "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 }
 @layer base {
   body {
-    @apply m-0 bg-[#f5f7f4] font-sans text-stone-800 antialiased;
+    @apply m-0 bg-[var(--canvas)] font-sans text-stone-800 antialiased;
   }
   h1 {
     @apply text-3xl font-semibold tracking-[-0.04em] sm:text-[2.5rem] sm:leading-tight;
@@ -27,7 +28,7 @@
   }
   input,
   select {
-    @apply block min-w-0 w-full rounded-xl border border-[#dce3dd] bg-white px-3.5 py-3 text-sm text-stone-800 transition-colors hover:border-[#a5b8ad];
+    @apply block min-w-0 w-full rounded-xl border border-[var(--line-dce3dd)] bg-[var(--surface)] px-3.5 py-3 text-sm text-stone-800 transition-colors hover:border-[var(--line-a5b8ad)];
   }
   label input,
   label select {
@@ -54,22 +55,22 @@
     @apply mb-2 text-[10px] font-bold tracking-[0.16em] text-emerald-800;
   }
   .primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#174f48] px-5 py-3 text-sm font-semibold text-white shadow-[0_3px_8px_#174f4820] transition hover:bg-[#22665b];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--fill-174f48)] px-5 py-3 text-sm font-semibold text-white shadow-[0_3px_8px_#174f4820] transition hover:bg-[var(--fill-22665b)];
   }
   .secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-semibold transition hover:border-emerald-300 hover:bg-emerald-50/40;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-stone-200 bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold transition hover:border-emerald-300 hover:bg-emerald-50/40;
   }
   .brand-mark {
-    @apply flex h-9 w-9 items-center justify-center rounded-xl bg-[#174f48] text-lg text-white;
+    @apply flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--fill-174f48)] text-lg text-white;
   }
   .stat {
-    @apply rounded-xl border border-stone-200 bg-white p-5;
+    @apply rounded-xl border border-stone-200 bg-[var(--surface)] p-5;
   }
   .panel {
-    @apply rounded-[22px] border border-[#e1e7e0] bg-white p-5 sm:p-6;
+    @apply rounded-[22px] border border-[var(--line-e1e7e0)] bg-[var(--surface)] p-5 sm:p-6;
   }
   .focus-card {
-    @apply rounded-2xl bg-[#174f48] p-6 sm:p-8;
+    @apply rounded-2xl bg-[var(--fill-174f48)] p-6 sm:p-8;
   }
   .badge {
     @apply shrink-0 rounded-full bg-stone-100 px-2.5 py-1 text-[10px] font-semibold text-stone-600;
@@ -81,7 +82,7 @@
     @apply bg-emerald-50 text-emerald-800;
   }
   .assignment-dialog {
-    @apply fixed m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-stone-200 bg-white p-6 text-stone-800 shadow-xl;
+    @apply fixed m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-stone-200 bg-[var(--surface)] p-6 text-stone-800 shadow-xl;
   }
   .assignment-dialog::backdrop {
     background: rgb(15 35 29 / 45%);
@@ -98,7 +99,7 @@
     @apply flex items-center gap-3 text-sm font-bold tracking-tight;
   }
   .app-header {
-    @apply border-b border-stone-200 bg-white;
+    @apply border-b border-stone-200 bg-[var(--surface)];
   }
   .header-inner {
     @apply mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-10;
@@ -119,7 +120,7 @@
     @apply grid min-h-dvh lg:grid-cols-[1.05fr_1fr];
   }
   .auth-story {
-    @apply flex flex-col justify-between gap-12 bg-[#174f48] px-7 py-8 text-white sm:px-12 lg:min-h-dvh lg:px-16 lg:py-12;
+    @apply flex flex-col justify-between gap-12 bg-[var(--fill-174f48)] px-7 py-8 text-white sm:px-12 lg:min-h-dvh lg:px-16 lg:py-12;
   }
   .auth-story .eyebrow {
     @apply text-emerald-200;
@@ -146,10 +147,10 @@
     @apply mt-5 h-1.5 w-3/4 rounded-full bg-emerald-300;
   }
   .auth-form-panel {
-    @apply flex items-center justify-center bg-[#f5f7f4] px-5 py-8 sm:px-10 lg:py-12;
+    @apply flex items-center justify-center bg-[var(--canvas)] px-5 py-8 sm:px-10 lg:py-12;
   }
   .auth-form-wrap {
-    @apply w-full max-w-[460px] rounded-3xl border border-[#e1e7e0] bg-white p-6 shadow-[0_16px_60px_#174f4808] sm:p-9;
+    @apply w-full max-w-[460px] rounded-3xl border border-[var(--line-e1e7e0)] bg-[var(--surface)] p-6 shadow-[0_16px_60px_#174f4808] sm:p-9;
   }
   .auth-form-wrap h2 {
     @apply text-3xl leading-tight;
@@ -176,12 +177,12 @@
     @apply mt-6 rounded-xl bg-stone-50 p-5;
   }
   .skip-link {
-    @apply sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-4;
+    @apply sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-[var(--surface)] focus:p-4;
   }
 }
 @layer base {
   textarea {
-    @apply mt-2 block w-full resize-y rounded-lg border border-stone-300 bg-white px-3 py-3 text-sm text-stone-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700;
+    @apply mt-2 block w-full resize-y rounded-lg border border-stone-300 bg-[var(--surface)] px-3 py-3 text-sm text-stone-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700;
   }
   input:disabled,
   textarea:disabled {
@@ -194,16 +195,16 @@
 
 @layer components {
   .workspace-sidebar {
-    @apply relative border-b border-[#e1e7e0] bg-white p-5 lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:flex lg:w-60 lg:flex-col lg:border-r lg:border-b-0 lg:px-5 lg:py-8;
+    @apply relative border-b border-[var(--line-e1e7e0)] bg-[var(--surface)] p-5 lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:flex lg:w-60 lg:flex-col lg:border-r lg:border-b-0 lg:px-5 lg:py-8;
   }
   .workspace-nav {
     @apply mt-6 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:mt-1 lg:flex lg:flex-col;
   }
   .nav-item {
-    @apply flex items-center gap-2.5 rounded-xl px-3 py-3 text-xs font-medium text-stone-600 transition hover:bg-[#f3f7f3] hover:text-[#174f48] lg:text-sm;
+    @apply flex items-center gap-2.5 rounded-xl px-3 py-3 text-xs font-medium text-stone-600 transition hover:bg-[var(--fill-f3f7f3)] hover:text-[var(--ink-174f48)] lg:text-sm;
   }
   .nav-item.active {
-    @apply bg-[#e9f3eb] font-semibold text-[#174f48];
+    @apply bg-[var(--fill-e9f3eb)] font-semibold text-[var(--ink-174f48)];
   }
   .nav-item span {
     @apply text-lg;
@@ -224,7 +225,7 @@
     @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-900;
   }
   .break-block {
-    @apply border-dashed bg-white;
+    @apply border-dashed bg-[var(--surface)];
   }
   .break-block .timeline-number {
     @apply bg-stone-100 text-stone-500;
@@ -265,7 +266,7 @@
     @apply inline-flex items-center gap-2.5 text-[23px] font-bold tracking-[-0.055em];
   }
   .brand-symbol {
-    @apply h-10 w-10 shrink-0 text-[#174f48];
+    @apply h-10 w-10 shrink-0 text-[var(--ink-174f48)];
   }
   .brand-away {
     @apply font-medium;
@@ -277,13 +278,13 @@
     box-shadow: inset 3px 0 #3c8064;
   }
   .sidebar-note {
-    @apply mb-6 hidden items-start gap-3 rounded-2xl bg-[#f2f6ee] p-4 text-xs leading-6 text-[#50664d] lg:flex;
+    @apply mb-6 hidden items-start gap-3 rounded-2xl bg-[var(--fill-f2f6ee)] p-4 text-xs leading-6 text-[var(--ink-50664d)] lg:flex;
   }
   .sidebar-note .ui-icon {
     @apply mt-1;
   }
   .workspace-topline {
-    @apply mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e7e0] pb-5 text-[10px] font-semibold tracking-[0.12em] text-[#647468];
+    @apply mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line-e1e7e0)] pb-5 text-[10px] font-semibold tracking-[0.12em] text-[var(--ink-647468)];
   }
   .workspace-topline > span:last-child {
     @apply inline-flex items-center gap-2 text-xs font-normal tracking-normal;
@@ -298,10 +299,10 @@
     @apply max-w-2xl break-words;
   }
   .eyebrow {
-    @apply text-[10px] tracking-[0.15em] text-[#3a7468];
+    @apply text-[10px] tracking-[0.15em] text-[var(--ink-3a7468)];
   }
   .stat {
-    @apply relative overflow-hidden rounded-2xl border border-[#e1e7e0] bg-white p-5 pt-6;
+    @apply relative overflow-hidden rounded-2xl border border-[var(--line-e1e7e0)] bg-[var(--surface)] p-5 pt-6;
   }
   .stat > p:first-of-type {
     @apply max-w-[75%] leading-5;
@@ -310,38 +311,38 @@
     @apply mt-4 text-[32px] font-semibold tracking-[-0.05em];
   }
   .stat-icon {
-    @apply absolute right-4 top-5 flex h-8 w-8 items-center justify-center rounded-xl bg-[#f1f5ee] text-[#52745d];
+    @apply absolute right-4 top-5 flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--fill-f1f5ee)] text-[var(--ink-52745d)];
   }
   .stat-icon .ui-icon {
     @apply h-4 w-4;
   }
   .stat-1 .stat-icon {
-    @apply bg-[#faf1df] text-[#906b24];
+    @apply bg-[var(--fill-faf1df)] text-[var(--ink-906b24)];
   }
   .stat-2 .stat-icon {
-    @apply bg-[#eef3f8] text-[#567389];
+    @apply bg-[var(--fill-eef3f8)] text-[var(--ink-567389)];
   }
   .stat-3 {
-    @apply bg-[#eef5ed];
+    @apply bg-[var(--fill-eef5ed)];
   }
   .stat-3 .stat-icon {
-    @apply bg-[#deebdc];
+    @apply bg-[var(--fill-deebdc)];
   }
   .focus-card {
-    @apply relative overflow-hidden rounded-[24px] border border-[#285e52] p-6 sm:p-8;
+    @apply relative overflow-hidden rounded-[24px] border border-[var(--line-285e52)] p-6 sm:p-8;
     background: linear-gradient(120deg, #174f48, #163e39);
   }
   .focus-card > :not(.focus-orbit) {
     @apply relative z-10;
   }
   .focus-kicker {
-    @apply inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.16em] text-[#c6e7c2];
+    @apply inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.16em] text-[var(--ink-c6e7c2)];
   }
   .focus-kicker .ui-icon {
     @apply h-4 w-4;
   }
   .focus-question {
-    @apply mt-6 text-xs text-[#cfdfd4];
+    @apply mt-6 text-xs text-[var(--ink-cfdfd4)];
   }
   .focus-card h2 {
     @apply mt-2 max-w-xl break-words text-[25px] leading-snug tracking-tight sm:text-[28px];
@@ -359,16 +360,16 @@
     @apply mt-7 flex flex-wrap items-center justify-between gap-4;
   }
   .focus-source {
-    @apply rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[10px] font-medium text-[#d1e4d5];
+    @apply rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[10px] font-medium text-[var(--ink-d1e4d5)];
   }
   .focus-action {
-    @apply rounded-xl bg-[#e5f2d9] px-4 py-3 text-xs font-semibold text-[#174f48] transition hover:bg-white;
+    @apply rounded-xl bg-[var(--fill-e5f2d9)] px-4 py-3 text-xs font-semibold text-[var(--ink-174f48)] transition hover:bg-[var(--surface)];
   }
   .assignment-panel {
     @apply p-4 sm:p-6;
   }
   .filter-toolbar {
-    @apply mt-5 grid gap-2 rounded-t-2xl border border-b-0 border-[#e6ebe4] bg-[#f8faf6] p-3 pb-2 sm:grid-cols-2 2xl:grid-cols-[1.5fr_1fr_1fr];
+    @apply mt-5 grid gap-2 rounded-t-2xl border border-b-0 border-[var(--line-e6ebe4)] bg-[var(--fill-f8faf6)] p-3 pb-2 sm:grid-cols-2 2xl:grid-cols-[1.5fr_1fr_1fr];
   }
   .filter-toolbar input {
     @apply sm:col-span-2 2xl:col-span-1;
@@ -377,7 +378,7 @@
     @apply text-xs;
   }
   .filter-secondary {
-    @apply mb-5 flex flex-wrap gap-3 rounded-b-2xl border border-t-0 border-[#e6ebe4] bg-[#f8faf6] p-3 pt-1;
+    @apply mb-5 flex flex-wrap gap-3 rounded-b-2xl border border-t-0 border-[var(--line-e6ebe4)] bg-[var(--fill-f8faf6)] p-3 pt-1;
   }
   .filter-secondary label {
     @apply text-[10px] font-semibold text-stone-500;
@@ -389,13 +390,13 @@
     @apply space-y-3;
   }
   .assignment-card {
-    @apply rounded-2xl border border-[#e4e9e2] bg-white p-4 transition-colors hover:border-[#bdcfc0] hover:bg-[#fcfdfb];
+    @apply rounded-2xl border border-[var(--line-e4e9e2)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--line-bdcfc0)] hover:bg-[var(--fill-fcfdfb)];
   }
   .assignment-card.is-urgent {
-    @apply border-l-[3px] border-l-[#c9984e];
+    @apply border-l-[3px] border-l-[var(--line-c9984e)];
   }
   .assignment-card.is-complete {
-    @apply border-[#c9ddc7] bg-[#f4f8f0];
+    @apply border-[var(--line-c9ddc7)] bg-[var(--fill-f4f8f0)];
   }
   .assignment-card button {
     @apply min-h-9 rounded-lg px-2 transition hover:bg-emerald-50;
@@ -407,16 +408,16 @@
     @apply border border-transparent text-[10px];
   }
   .badge.urgent {
-    @apply border-[#f0dfbc] bg-[#fff6e7] text-[#886015];
+    @apply border-[var(--line-f0dfbc)] bg-[var(--fill-fff6e7)] text-[var(--ink-886015)];
   }
   .badge.complete {
-    @apply border-[#c9ddc7] bg-[#e5f0de] text-[#3c6745];
+    @apply border-[var(--line-c9ddc7)] bg-[var(--fill-e5f0de)] text-[var(--ink-3c6745)];
   }
   .dashboard-rail {
     @apply space-y-5;
   }
   .momentum-card {
-    @apply rounded-[22px] border border-[#dce5d8] bg-[#f0f5eb] p-5;
+    @apply rounded-[22px] border border-[var(--line-dce5d8)] bg-[var(--fill-f0f5eb)] p-5;
   }
   .section-heading {
     @apply flex items-center justify-between gap-3;
@@ -425,7 +426,7 @@
     @apply text-base;
   }
   .section-heading > .ui-icon {
-    @apply text-[#708863];
+    @apply text-[var(--ink-708863)];
   }
   .momentum-center {
     @apply py-4 text-center;
@@ -439,26 +440,26 @@
     stroke-width: 7;
   }
   .ring-track {
-    stroke: #dfe8d8;
+    stroke: var(--line-dfe8d8);
   }
   .ring-value {
-    stroke: #497e60;
+    stroke: var(--line-497e60);
     stroke-linecap: round;
     transform: rotate(-90deg);
     transform-origin: 60px 60px;
   }
   .ring-number {
-    fill: #174f48;
+    fill: var(--ink-174f48);
     font-size: 26px;
     font-weight: 650;
     letter-spacing: -1px;
   }
   .ring-caption {
-    fill: #53664d;
+    fill: var(--ink-53664d);
     font-size: 10px;
   }
   .momentum-note {
-    @apply border-t border-[#dce5d8] pt-4 text-xs leading-5 text-[#53664d];
+    @apply border-t border-[var(--line-dce5d8)] pt-4 text-xs leading-5 text-[var(--ink-53664d)];
   }
   .study-plan h2 {
     @apply text-lg;
@@ -467,34 +468,34 @@
     @apply border-t border-stone-100 pt-4;
   }
   .assistant-invite {
-    @apply block rounded-[22px] border border-[#d5e6e1] bg-[#ebf4f0] p-5 transition hover:border-[#88b3a3];
+    @apply block rounded-[22px] border border-[var(--line-d5e6e1)] bg-[var(--fill-ebf4f0)] p-5 transition hover:border-[var(--line-88b3a3)];
   }
   .invite-icon {
-    @apply mb-4 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#33776a];
+    @apply mb-4 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--ink-33776a)];
   }
   .assistant-invite h2 {
     @apply text-lg leading-snug;
   }
   .assistant-invite p {
-    @apply mt-3 text-xs leading-6 text-[#4f6b61];
+    @apply mt-3 text-xs leading-6 text-[var(--ink-4f6b61)];
   }
   .assistant-invite > span:last-child {
-    @apply mt-4 flex items-center justify-between gap-3 text-xs font-semibold text-[#246355];
+    @apply mt-4 flex items-center justify-between gap-3 text-xs font-semibold text-[var(--ink-246355)];
   }
   .onboarding-card {
-    @apply border-[#cfdccc] bg-gradient-to-br from-white to-[#f0f5e8];
+    @apply border-[var(--line-cfdccc)] bg-gradient-to-br from-[var(--surface)] to-[var(--fill-f0f5e8)];
   }
   .empty-state {
-    @apply rounded-2xl border border-dashed border-[#cbd8c7] bg-[#f8faf5] px-5 py-12 text-center;
+    @apply rounded-2xl border border-dashed border-[var(--line-cbd8c7)] bg-[var(--fill-f8faf5)] px-5 py-12 text-center;
   }
   .workspace-notice {
-    @apply fixed bottom-5 left-4 right-4 z-40 mx-auto flex max-w-lg items-center gap-3 rounded-2xl border border-[#c6ddcc] bg-[#eef7ec] px-4 py-3 text-sm text-[#28573d] shadow-lg;
+    @apply fixed bottom-5 left-4 right-4 z-40 mx-auto flex max-w-lg items-center gap-3 rounded-2xl border border-[var(--line-c6ddcc)] bg-[var(--fill-eef7ec)] px-4 py-3 text-sm text-[var(--ink-28573d)] shadow-lg;
   }
   .workspace-notice button {
     @apply ml-auto rounded-lg px-2 py-1 text-xl;
   }
   .auth-story {
-    @apply relative overflow-hidden bg-[#174f48] lg:px-12 xl:px-16;
+    @apply relative overflow-hidden bg-[var(--fill-174f48)] lg:px-12 xl:px-16;
     background:
       radial-gradient(ellipse at 0 100%, #39705b 0, transparent 60%), #174f48;
   }
@@ -516,7 +517,7 @@
     @apply relative;
   }
   .auth-story .brand-symbol {
-    @apply text-[#28675b];
+    @apply text-[var(--ink-28675b)];
   }
   .auth-story .brand-wordmark {
     @apply text-white;
@@ -525,13 +526,13 @@
     @apply max-w-xl text-4xl leading-[1.12] tracking-[-0.055em] sm:text-5xl xl:text-[60px];
   }
   .auth-story h1 > span {
-    @apply text-[#c9e8af];
+    @apply text-[var(--ink-c9e8af)];
   }
   .auth-story .eyebrow {
-    @apply mb-5 text-[9px] text-[#c9e3c6];
+    @apply mb-5 text-[9px] text-[var(--ink-c9e3c6)];
   }
   .auth-description {
-    @apply mt-5 text-[15px] leading-7 text-[#d0e2d7];
+    @apply mt-5 text-[15px] leading-7 text-[var(--ink-d0e2d7)];
   }
   .auth-preview {
     @apply mt-9 hidden max-w-md rounded-[22px] border border-white/15 bg-[#ffffff08] p-5 lg:block;
@@ -541,34 +542,34 @@
     @apply mt-0 text-sm font-medium;
   }
   .auth-preview p {
-    @apply mt-1 text-xs leading-5 text-[#c4dacd];
+    @apply mt-1 text-xs leading-5 text-[var(--ink-c4dacd)];
   }
   .preview-heading {
     @apply mb-5 flex items-center gap-3 border-b border-white/10 pb-5;
   }
   .preview-spark {
-    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#c5e3ab] text-[#174f48];
+    @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--fill-c5e3ab)] text-[var(--ink-174f48)];
   }
   .preview-step {
     @apply mt-4 flex items-center gap-3;
   }
   .preview-step > span {
-    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 text-[#cbe3bb];
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 text-[var(--ink-cbe3bb)];
   }
   .preview-step > div {
     @apply flex-1;
   }
   .preview-step > .ui-icon {
-    @apply h-4 w-4 text-[#bfe2ae];
+    @apply h-4 w-4 text-[var(--ink-bfe2ae)];
   }
   .auth-footer {
-    @apply text-xs text-[#c8ddd0];
+    @apply text-xs text-[var(--ink-c8ddd0)];
   }
   .auth-form-wrap h2 {
     @apply text-[28px] leading-tight tracking-[-0.035em];
   }
   .planner-intro {
-    @apply relative rounded-[24px] border border-[#d7e5dd] bg-gradient-to-r from-[#eaf3ec] to-[#f7faf4] p-6 sm:p-8;
+    @apply relative rounded-[24px] border border-[var(--line-d7e5dd)] bg-gradient-to-r from-[var(--fill-eaf3ec)] to-[var(--fill-f7faf4)] p-6 sm:p-8;
   }
   .planner-intro .eyebrow {
     @apply flex items-center gap-2;
@@ -577,19 +578,19 @@
     @apply h-4 w-4;
   }
   .planner-intro > p:last-child {
-    @apply max-w-2xl text-sm leading-6 text-[#536c60];
+    @apply max-w-2xl text-sm leading-6 text-[var(--ink-536c60)];
   }
   .plan-result.is-ai {
-    @apply border-[#8cb9a7];
+    @apply border-[var(--line-8cb9a7)];
     box-shadow:
       0 0 0 3px #e8f3eb,
       0 8px 30px #174f4808;
   }
   .plan-result.is-fallback {
-    @apply border-[#dde3dd];
+    @apply border-[var(--line-dde3dd)];
   }
   .ai-label {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-[#b2d6c5] bg-[#e6f4ec] px-3 py-1.5 text-xs font-semibold text-[#246452];
+    @apply inline-flex items-center gap-1.5 rounded-full border border-[var(--line-b2d6c5)] bg-[var(--fill-e6f4ec)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-246452)];
   }
   .ai-label .ui-icon {
     @apply h-3.5 w-3.5;
@@ -598,28 +599,28 @@
     @apply rounded-full border border-stone-200 bg-stone-100 px-3 py-1.5 text-xs font-medium text-stone-600;
   }
   .plan-budget {
-    @apply mt-5 flex items-center gap-2 rounded-xl bg-[#f2f6ef] px-4 py-3 text-xs font-semibold text-[#47614d];
+    @apply mt-5 flex items-center gap-2 rounded-xl bg-[var(--fill-f2f6ef)] px-4 py-3 text-xs font-semibold text-[var(--ink-47614d)];
   }
   .plan-budget .ui-icon {
     @apply h-4 w-4;
   }
   .timeline-block {
-    @apply relative rounded-2xl border-[#e1e7df] bg-[#fafcf8] p-4;
+    @apply relative rounded-2xl border-[var(--line-e1e7df)] bg-[var(--fill-fafcf8)] p-4;
   }
   .timeline-number {
-    @apply bg-[#e4efdf] text-[#356649];
+    @apply bg-[var(--fill-e4efdf)] text-[var(--ink-356649)];
   }
   .timeline-number .ui-icon {
     @apply h-4 w-4;
   }
   .break-block {
-    @apply border-dashed bg-white;
+    @apply border-dashed bg-[var(--surface)];
   }
   .block-kicker {
-    @apply mb-1 text-[9px] font-semibold tracking-[0.13em] text-[#62745d];
+    @apply mb-1 text-[9px] font-semibold tracking-[0.13em] text-[var(--ink-62745d)];
   }
   .duration-chip {
-    @apply whitespace-nowrap rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-[#496650];
+    @apply whitespace-nowrap rounded-lg bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-496650)];
   }
   .break-block .duration-chip {
     @apply bg-stone-50 text-stone-500;

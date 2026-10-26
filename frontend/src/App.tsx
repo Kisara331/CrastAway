@@ -1,3 +1,4 @@
+import { ThemeToggle } from "./Theme";
 import AdaptiveScheduling from "./components/AdaptiveScheduling";
 import type { AdaptiveTarget } from "./calendar";
 import CalendarPage from "./components/CalendarPage";
@@ -226,6 +227,7 @@ export default function App() {
               {label}
             </NavLink>
           ))}
+          <ThemeToggle />
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note">
