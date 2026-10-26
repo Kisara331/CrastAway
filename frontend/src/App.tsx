@@ -1,3 +1,5 @@
+import CalendarPage from "./components/CalendarPage";
+import { calendarApi } from "./calendar";
 import Brand from "./components/Brand";
 import Icon from "./components/Icon";
 import type { IconName } from "./components/Icon";
@@ -36,6 +38,19 @@ const emptyAssignment = (): Assignment => ({
 export default function App() {
   const { session } = useAuth();
   const page = useLocation().pathname;
+  const [calendarEnabled, setCalendarEnabled] = useState(false);
+  useEffect(() => {
+    let canceled = false;
+    calendarApi
+      .status()
+      .then((s) => {
+        if (!canceled) setCalendarEnabled(s.enabled === true);
+      })
+      .catch(() => {});
+    return () => {
+      canceled = true;
+    };
+  }, []);
   const [urgency, setUrgency] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [firstCourse, setFirstCourse] = useState("");
@@ -184,6 +199,7 @@ export default function App() {
           {[
             ["/dashboard", "Dashboard", "home"],
             ["/assignments", "Assignments", "assignments"],
+            ...(calendarEnabled ? [["/calendar", "Calendar", "calendar"]] : []),
             ["/planner", "AI Study Planner", "spark"],
             ["/settings", "Account Settings", "settings"],
           ].map(([path, label, icon]) => (
@@ -685,6 +701,7 @@ export default function App() {
             disabled={loading || !!readError}
           />
         )}
+        {page === "/calendar" && <CalendarPage />}
         {page === "/settings" && <AccountPage />}
         <footer className="mt-8 flex flex-wrap justify-between gap-3 text-xs text-stone-500">
           <p>CrastAway · Less procrastination. More progress.</p>

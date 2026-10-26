@@ -1,0 +1,596 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  addDays,
+  calendarApi,
+  dayLabel,
+  durationLabel,
+  localDay,
+  timeLabel,
+  todayInZone,
+  weekday,
+} from "../calendar";
+import type {
+  CalendarData,
+  CalendarEvent,
+  Occurrence,
+  Proposal,
+  Session,
+} from "../calendar";
+import {
+  AvailabilityDialog,
+  CalendarDialog,
+  EventDialog,
+} from "./CalendarForms";
+import "./calendar.css";
+
+export default function CalendarPage() {
+  const [anchor, setAnchor] = useState(() =>
+    todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone),
+  );
+  const [view, setView] = useState<"day" | "week" | "month">("week");
+  const [data, setData] = useState<CalendarData | null>(null),
+    [enabled, setEnabled] = useState<boolean | null>(null);
+  const [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [loading, setLoading] = useState(true),
+    [busy, setBusy] = useState(false);
+  const [availability, setAvailability] = useState(false),
+    [editing, setEditing] = useState<{
+      event?: CalendarEvent;
+      occurrence?: string;
+    } | null>(null);
+  const [selected, setSelected] = useState<Session | null>(null),
+    [proposal, setProposal] = useState<Proposal | null>(null);
+  const [retry, setRetry] = useState(0);
+  const from =
+    view === "month"
+      ? addDays(
+          anchor.slice(0, 7) + "-01",
+          -weekday(anchor.slice(0, 7) + "-01"),
+        )
+      : view === "week"
+        ? addDays(anchor, -weekday(anchor))
+        : anchor;
+  const count = view === "month" ? 42 : view === "week" ? 7 : 1;
+  const to = addDays(from, count - 1),
+    zone = data?.preferences.timezone || "UTC";
+  async function refresh() {
+    const result = await calendarApi.load(from, to);
+    setData(result);
+    setProposal(result.proposal);
+  }
+  useEffect(() => {
+    let canceled = false;
+    setLoading(true);
+    setError("");
+    calendarApi
+      .status()
+      .then(async (status) => {
+        if (canceled) return;
+        setEnabled(status.enabled === true);
+        if (!status.enabled) return;
+        const result = await calendarApi.load(from, to);
+        if (!canceled) {
+          setData(result);
+          setProposal(result.proposal);
+        }
+      })
+      .catch((e) => {
+        if (!canceled) setError(e.message);
+      })
+      .finally(() => {
+        if (!canceled) setLoading(false);
+      });
+    return () => {
+      canceled = true;
+    };
+  }, [from, to, retry]);
+  async function action(fn: () => Promise<unknown>, message: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+      await refresh();
+      setNotice(message);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function preview() {
+    setBusy(true);
+    setError("");
+    try {
+      const today = todayInZone(zone);
+      const start = anchor < today ? today : anchor;
+      const result = await calendarApi.preview(start);
+      setProposal(result);
+      setAnchor(start);
+      setView("week");
+      setNotice("Preview ready. Your accepted schedule has not changed.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function move(direction: number) {
+    if (view !== "month") setAnchor(addDays(anchor, direction * count));
+    else {
+      const d = new Date(anchor.slice(0, 7) + "-01T12:00:00Z");
+      d.setUTCMonth(d.getUTCMonth() + direction);
+      setAnchor(d.toISOString().slice(0, 10));
+    }
+  }
+  const openEvent = (o: Occurrence) =>
+    setEditing({
+      event: data!.events.find((e) => e.id === o.id),
+      occurrence: o.occurrence,
+    });
+  return (
+    <section className="calendar-page">
+      <header className="calendar-header">
+        <div>
+          <p className="eyebrow">MAKE SPACE FOR WHAT MATTERS</p>
+          <h1>Your calendar</h1>
+          <p className="text-stone-500 mt-2">
+            A realistic week, built around your life.
+          </p>
+        </div>
+        {enabled && (
+          <div className="calendar-actions">
+            <button
+              className="secondary"
+              disabled={loading || busy}
+              onClick={() => setAvailability(true)}
+            >
+              My Availability
+            </button>
+            <button
+              className="secondary"
+              disabled={loading || busy}
+              onClick={() => setEditing({})}
+            >
+              Add Event
+            </button>
+            <button
+              className="primary"
+              disabled={loading || busy}
+              onClick={() => void preview()}
+            >
+              {busy ? "Working…" : "Generate My Week"}
+            </button>
+          </div>
+        )}
+      </header>
+      {error && (
+        <div role="alert" className="error-message">
+          {error}{" "}
+          <button className="underline" onClick={() => setRetry((r) => r + 1)}>
+            Retry loading
+          </button>
+        </div>
+      )}
+      {notice && (
+        <p role="status" className="success-message">
+          {notice}
+        </p>
+      )}
+      {loading && (
+        <p role="status" className="panel">
+          Loading your calendar…
+        </p>
+      )}
+      {enabled === false && (
+        <div className="panel">
+          <h2>Calendar is not enabled yet</h2>
+          <p className="mt-2">
+            Your assignments and AI Study Planner are ready to use. Calendar
+            becomes available after the test environment is configured.
+          </p>
+          <Link className="secondary mt-4" to="/dashboard">
+            Back to dashboard
+          </Link>
+        </div>
+      )}
+      {enabled && data && (
+        <>
+          <div className="calendar-guide">
+            <div>
+              <strong>Your time comes first.</strong>
+              <p>
+                Review your availability and enter your real commitments. Sleep
+                and protected time are never replaced.
+              </p>
+            </div>
+            <span>
+              {zone.replaceAll("_", " ")}
+              <br />
+              {durationLabel(data.preferences.maxDailyMinutes)} daily limit ·{" "}
+              {data.preferences.sessionMinutes} min sessions
+            </span>
+          </div>
+          {proposal && (
+            <section className="calendar-preview" aria-label="Schedule preview">
+              <div className="calendar-header">
+                <div>
+                  <p className="eyebrow">PREVIEW · NOT YET ACCEPTED</p>
+                  <h2>
+                    {dayLabel(proposal.data.from)} –{" "}
+                    {dayLabel(proposal.data.to)}
+                  </h2>
+                  <p>
+                    {durationLabel(proposal.data.totalMinutes)} of new study
+                    time · {proposal.data.coveredAssignments} assignments
+                  </p>
+                </div>
+                <span className="text-sm">
+                  Existing accepted sessions stay in place.
+                </span>
+              </div>
+              <p className="text-sm my-3">
+                Suggested using your deadlines, workload and available time.
+                Your commitments stay protected. Preview expires after 15
+                minutes.
+              </p>
+              {proposal.data.warnings.map((w) => (
+                <p key={w} className="calendar-warning">
+                  {w}
+                </p>
+              ))}
+              {proposal.data.unscheduled.length > 0 && (
+                <details open>
+                  <summary className="font-semibold">Unscheduled work</summary>
+                  <ul className="calendar-unscheduled">
+                    {proposal.data.unscheduled.map((w) => (
+                      <li key={w.assignmentId}>
+                        <strong>
+                          {w.title} · {durationLabel(w.minutes)}
+                        </strong>
+                        <p>{w.reason}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              <details>
+                <summary className="font-semibold cursor-pointer">
+                  All proposed sessions ({proposal.data.sessions.length})
+                </summary>
+                <ul className="calendar-unscheduled">
+                  {proposal.data.sessions.map((s, i) => (
+                    <li key={i}>
+                      <strong>{s.title}</strong> ·{" "}
+                      {dayLabel(localDay(s.starts_at, zone))},{" "}
+                      {timeLabel(s.starts_at, zone)}–
+                      {timeLabel(s.ends_at, zone)}
+                      <p>{s.reason}</p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              {!proposal.data.sessions.length && (
+                <p className="my-3">
+                  No new study sessions fit. Review the unscheduled work and
+                  your availability, or keep your current schedule.
+                </p>
+              )}
+              <div className="calendar-actions mt-4">
+                <button
+                  className="primary"
+                  disabled={busy || !proposal.data.sessions.length}
+                  onClick={() =>
+                    void action(
+                      () => calendarApi.accept(proposal.id),
+                      "Schedule accepted. Your study sessions are saved.",
+                    )
+                  }
+                >
+                  Accept Schedule
+                </button>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => setAvailability(true)}
+                >
+                  Adjust Preferences
+                </button>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void action(
+                      () => calendarApi.cancel(proposal.id),
+                      "Preview canceled. Your schedule is unchanged.",
+                    )
+                  }
+                >
+                  Cancel Preview
+                </button>
+              </div>
+            </section>
+          )}
+          <div className="calendar-toolbar">
+            <div className="calendar-actions">
+              <button
+                className="secondary"
+                aria-label="Previous dates"
+                disabled={busy}
+                onClick={() => move(-1)}
+              >
+                ←
+              </button>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => setAnchor(todayInZone(zone))}
+              >
+                Today
+              </button>
+              <button
+                className="secondary"
+                aria-label="Next dates"
+                disabled={busy}
+                onClick={() => move(1)}
+              >
+                →
+              </button>
+              <strong>
+                {view === "month"
+                  ? new Date(anchor + "T12:00Z").toLocaleDateString("en-US", {
+                      timeZone: "UTC",
+                      month: "long",
+                      year: "numeric",
+                    })
+                  : `${dayLabel(from)}${count > 1 ? " – " + dayLabel(to) : ""}`}
+              </strong>
+            </div>
+            <div className="calendar-view" aria-label="Calendar view">
+              {(["day", "week", "month"] as const).map((v) => (
+                <button
+                  key={v}
+                  disabled={busy}
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                >
+                  {v[0].toUpperCase() + v.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="calendar-legend">
+            <span>● Manual commitment</span>
+            <span>▰ Accepted study</span>
+            <span>▱ Proposed study</span>
+            <span>◆ Assignment due</span>
+          </div>
+          <div
+            className={`calendar-grid calendar-${view}`}
+            aria-label={`${view} calendar`}
+          >
+            {Array.from({ length: count }, (_, i) => addDays(from, i)).map(
+              (date) => {
+                const events = data.occurrences.filter(
+                  (o) =>
+                    localDay(o.start, zone) <= date &&
+                    localDay(o.end - 1, zone) >= date,
+                );
+                const sessions = data.sessions.filter(
+                  (s) =>
+                    s.status !== "canceled" &&
+                    localDay(s.starts_at, zone) <= date &&
+                    localDay(new Date(s.ends_at).getTime() - 1, zone) >= date,
+                );
+                const drafts = (proposal?.data.sessions || []).filter(
+                  (s) => localDay(s.starts_at, zone) === date,
+                );
+                const due = data.assignments.filter(
+                  (a) => a.due === date && a.progress < 100,
+                );
+                const blocks = [
+                  ...events.map((e) => ({
+                    start: e.start,
+                    key: "e" + e.id + e.occurrence,
+                    node: (
+                      <button
+                        className={`calendar-block event-${e.category}`}
+                        onClick={() => openEvent(e)}
+                      >
+                        <small>Manual · {e.category}</small>
+                        <strong>{e.title}</strong>
+                        <span>
+                          {timeLabel(e.start, zone)}–{timeLabel(e.end, zone)}
+                          {localDay(e.end - 1, zone) !== localDay(e.start, zone)
+                            ? " (+1 day)"
+                            : ""}
+                        </span>
+                      </button>
+                    ),
+                  })),
+                  ...sessions.map((s) => ({
+                    start: new Date(s.starts_at).getTime(),
+                    key: s.id,
+                    node: (
+                      <button
+                        className="calendar-block calendar-study"
+                        onClick={() => setSelected(s)}
+                      >
+                        <small>Accepted study · {s.status}</small>
+                        <strong>{s.title}</strong>
+                        <span>
+                          {timeLabel(s.starts_at, zone)}–
+                          {timeLabel(s.ends_at, zone)}
+                        </span>
+                        {!data.assignments.some(
+                          (a) => a.id === s.assignment_id && a.progress < 100,
+                        ) && (
+                          <em>
+                            Assignment finished or removed · review session
+                          </em>
+                        )}
+                      </button>
+                    ),
+                  })),
+                  ...drafts.map((s, n) => ({
+                    start: new Date(s.starts_at).getTime(),
+                    key: "p" + n,
+                    node: (
+                      <div className="calendar-block calendar-draft">
+                        <small>Proposed study</small>
+                        <strong>{s.title}</strong>
+                        <span>
+                          {timeLabel(s.starts_at, zone)}–
+                          {timeLabel(s.ends_at, zone)}
+                        </span>
+                      </div>
+                    ),
+                  })),
+                ].sort((a, b) => a.start - b.start);
+                return (
+                  <section
+                    className={`calendar-day-cell ${!blocks.length && !due.length ? "calendar-empty-day" : ""} ${date === todayInZone(zone) ? "is-today" : ""}`}
+                    key={date}
+                    aria-label={dayLabel(date)}
+                  >
+                    <h3>
+                      {dayLabel(date)}
+                      {date === todayInZone(zone) && <span>Today</span>}
+                    </h3>
+                    {due.map((a) => (
+                      <Link
+                        key={a.id}
+                        to="/assignments"
+                        className="calendar-due"
+                      >
+                        ◆ Due: {a.title}
+                      </Link>
+                    ))}
+                    {blocks.map((b) => (
+                      <div key={b.key}>{b.node}</div>
+                    ))}
+                    {!blocks.length && !due.length && (
+                      <p className="calendar-empty">No scheduled events</p>
+                    )}
+                  </section>
+                );
+              },
+            )}
+            <p className="calendar-mobile-empty">
+              No scheduled events in this month.
+            </p>
+          </div>
+          <p className="text-xs text-stone-500 mt-3">
+            Times use {zone}. Date-only deadlines end at midnight in this time
+            zone. Blank calendar space can still be protected sleep or personal
+            time.
+          </p>
+        </>
+      )}
+      {availability && data && (
+        <AvailabilityDialog
+          preferences={data.preferences}
+          close={() => setAvailability(false)}
+          saved={refresh}
+        />
+      )}
+      {editing && (
+        <EventDialog
+          {...editing}
+          date={anchor}
+          close={() => setEditing(null)}
+          saved={refresh}
+        />
+      )}
+      {selected && (
+        <CalendarDialog title={selected.title} close={() => setSelected(null)}>
+          <p>
+            {dayLabel(localDay(selected.starts_at, zone))} ·{" "}
+            {timeLabel(selected.starts_at, zone)}–
+            {timeLabel(selected.ends_at, zone)} ({zone})
+          </p>
+          <p className="my-4">Accepted study · {selected.status}</p>
+          <p>{selected.reason}</p>
+          <p className="text-sm text-stone-500 my-4">
+            Session actions never change assignment progress. Update progress on
+            the Assignments page. A missed session leaves that work available to
+            the next weekly plan.
+          </p>
+          {error && (
+            <p role="alert" className="error-message">
+              {error}
+            </p>
+          )}
+          <div className="calendar-actions">
+            {(selected.status === "planned" ||
+              selected.status === "active") && (
+              <>
+                {selected.status === "planned" &&
+                  Date.now() >= new Date(selected.starts_at).getTime() &&
+                  Date.now() < new Date(selected.ends_at).getTime() && (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          await calendarApi.session(selected.id, "active");
+                          setSelected(null);
+                        }, "Session started. Your start time was recorded.")
+                      }
+                    >
+                      Start Session
+                    </button>
+                  )}
+                {selected.status === "active" && (
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void action(async () => {
+                        await calendarApi.session(selected.id, "completed");
+                        setSelected(null);
+                      }, "Session completed. Remember to update your assignment progress.")
+                    }
+                  >
+                    Finish Session
+                  </button>
+                )}
+                {Date.now() >= new Date(selected.starts_at).getTime() && (
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void action(async () => {
+                        await calendarApi.session(selected.id, "missed");
+                        setSelected(null);
+                      }, "Session marked missed. Generate My Week to plan your remaining work.")
+                    }
+                  >
+                    {selected.status === "active"
+                      ? "Mark Unfinished"
+                      : "Mark Missed"}
+                  </button>
+                )}
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Cancel this accepted study session?"))
+                      void action(async () => {
+                        await calendarApi.session(selected.id, "canceled");
+                        setSelected(null);
+                      }, "Study session canceled.");
+                  }}
+                >
+                  Cancel Session
+                </button>
+              </>
+            )}
+          </div>
+        </CalendarDialog>
+      )}
+    </section>
+  );
+}

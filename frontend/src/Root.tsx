@@ -18,6 +18,7 @@ function Pages() {
       "/dashboard": "Dashboard",
       "/assignments": "Assignments",
       "/planner": "AI Study Planner",
+      "/calendar": "Calendar",
       "/settings": "Account Settings",
       "/login": "Welcome back",
       "/signup": "Create your account",
@@ -50,27 +51,29 @@ function Pages() {
         path="/reset-password"
         element={<AuthPage key="reset" mode="reset" />}
       />
-      {["/dashboard", "/assignments", "/planner", "/settings"].map((path) => (
-        <Route
-          key={path}
-          path={path}
-          element={
-            session ? (
-              <Suspense
-                fallback={
-                  <main className="session-loading" role="status">
-                    Opening CrastAway…
-                  </main>
-                }
-              >
-                <App key={session.user.id} />
-              </Suspense>
-            ) : (
-              <Navigate to={`/login${location.hash}`} replace />
-            )
-          }
-        />
-      ))}
+      {["/dashboard", "/assignments", "/calendar", "/planner", "/settings"].map(
+        (path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              session ? (
+                <Suspense
+                  fallback={
+                    <main className="session-loading" role="status">
+                      Opening CrastAway…
+                    </main>
+                  }
+                >
+                  <App key={session.user.id} />
+                </Suspense>
+              ) : (
+                <Navigate to={`/login${location.hash}`} replace />
+              )
+            }
+          />
+        ),
+      )}
       <Route
         path="*"
         element={<Navigate to={session ? "/dashboard" : "/login"} replace />}

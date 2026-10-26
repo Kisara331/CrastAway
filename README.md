@@ -52,3 +52,9 @@ until an operator verifies ownership and explicitly migrates them.
 
 The public-release target is 100 users by November 10, 2026. Real email delivery,
 provider quality, and two-account isolation should be verified on staging before inviting students.
+
+## Smart Calendar (opt-in on dev)
+
+The first CrastAway 2.0 increment adds personal commitments, availability, and a deterministic weekly scheduler with explicit preview approval. It stays disabled by default (`CALENDAR_ENABLED=false`); migration 003 runs only when explicitly enabled.
+
+See [calendar architecture, endpoints, limitations and isolated staging checks](docs/CALENDAR.md). Recovery Mode and early-completion redistribution remain deferred; no partial controls are enabled.
