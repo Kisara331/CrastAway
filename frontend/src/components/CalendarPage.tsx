@@ -1,3 +1,5 @@
+import { AdaptiveReview, adaptiveAcceptLabel } from "./AdaptiveScheduling";
+import type { AdaptiveTarget } from "../calendar";
 import { RecoveryPanel, RecoveryChanges } from "./RecoveryPanel";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -25,7 +27,11 @@ import {
 } from "./CalendarForms";
 import "./calendar.css";
 
-export default function CalendarPage() {
+export default function CalendarPage({
+  onAdaptive,
+}: {
+  onAdaptive: (target: AdaptiveTarget) => void;
+}) {
   const location = useLocation();
   const [recoveryOpen, setRecoveryOpen] = useState(
     () => new URLSearchParams(location.search).get("recovery") === "1",
@@ -241,7 +247,9 @@ export default function CalendarPage() {
                   <p className="eyebrow">
                     {proposal.data.mode === "recovery"
                       ? "RECOVERY PREVIEW · NOT YET APPLIED"
-                      : "PREVIEW · NOT YET ACCEPTED"}
+                      : proposal.data.mode === "adaptive"
+                        ? "ADAPTIVE PREVIEW · YOUR APPROVAL REQUIRED"
+                        : "PREVIEW · NOT YET ACCEPTED"}
                   </p>
                   <h2>
                     {dayLabel(proposal.data.from)} –{" "}
@@ -253,7 +261,8 @@ export default function CalendarPage() {
                   </p>
                 </div>
                 <span className="text-sm">
-                  {proposal.data.mode === "recovery"
+                  {proposal.data.mode === "recovery" ||
+                  proposal.data.mode === "adaptive"
                     ? "Review the changes below before applying."
                     : "Existing accepted sessions stay in place."}
                 </span>
@@ -264,6 +273,7 @@ export default function CalendarPage() {
                 minutes.
               </p>
               <RecoveryChanges proposal={proposal} />
+              <AdaptiveReview proposal={proposal} />
               {proposal.data.warnings.map((w) => (
                 <p key={w} className="calendar-warning">
                   {w}
@@ -324,7 +334,9 @@ export default function CalendarPage() {
                 >
                   {proposal.data.mode === "recovery"
                     ? "Apply Recovery Plan"
-                    : "Accept Schedule"}
+                    : proposal.data.mode === "adaptive"
+                      ? adaptiveAcceptLabel(proposal.data.action)
+                      : "Accept Schedule"}
                 </button>
                 <button
                   className="secondary"
@@ -565,6 +577,31 @@ export default function CalendarPage() {
             </p>
           )}
           <div className="calendar-actions">
+            {selected.status === "completed" && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  onAdaptive({ sessionId: selected.id });
+                  setSelected(null);
+                }}
+              >
+                Review Unused Time
+              </button>
+            )}
+            {selected.status === "planned" &&
+              data?.assignments.some(
+                (a) => a.id === selected.assignment_id && a.progress === 100,
+              ) && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    onAdaptive({ assignmentId: selected.assignment_id });
+                    setSelected(null);
+                  }}
+                >
+                  Review Freed Study Time
+                </button>
+              )}
             {(selected.status === "planned" ||
               selected.status === "active") && (
               <>
@@ -591,6 +628,7 @@ export default function CalendarPage() {
                     onClick={() =>
                       void action(async () => {
                         await calendarApi.session(selected.id, "completed");
+                        onAdaptive({ sessionId: selected.id });
                         setSelected(null);
                       }, "Session completed. Remember to update your assignment progress.")
                     }

@@ -1,3 +1,4 @@
+import { adaptiveAnalysis, adaptivePlan } from "./adaptive.js";
 import { recoveryPlan } from "./recovery.js";
 import { randomUUID, createHash } from "node:crypto";
 import {
@@ -84,6 +85,30 @@ async function context(db, userId) {
     )
   ).rows;
   return { preferences, events, sessions, assignments };
+}
+function adaptiveTarget(c, value) {
+  const { assignmentId, sessionId } = value || {};
+  if (
+    Boolean(assignmentId) === Boolean(sessionId) ||
+    (assignmentId && !validId(assignmentId)) ||
+    (sessionId && !validId(sessionId))
+  )
+    fail(400, "Choose one valid completed assignment or session.");
+  if (assignmentId) {
+    const assignment = c.assignments.find((a) => a.id === assignmentId);
+    if (!assignment) fail(404, "Assignment not found.");
+    if (assignment.progress !== 100)
+      fail(
+        409,
+        "This assignment is no longer complete. Refresh your calendar.",
+      );
+  } else {
+    const session = c.sessions.find((s) => s.id === sessionId);
+    if (!session) fail(404, "Session not found.");
+    if (session.status !== "completed")
+      fail(409, "Finish the session before reviewing unused time.");
+  }
+  return assignmentId ? { assignmentId } : { sessionId };
 }
 export function addCalendarRoutes(
   app,
@@ -214,6 +239,18 @@ export function addCalendarRoutes(
       );
       return { id: eventId, data };
     });
+  route("get", "/adaptive", async (req, client) => {
+    const c = await context(client, req.userId);
+    if (c.assignments.length > 500)
+      fail(400, "Adaptive scheduling supports up to 500 assignments.");
+    const target = adaptiveTarget(c, req.query);
+    const { obsolete, reorganized, revised, ...analysis } = adaptiveAnalysis(
+      c,
+      target,
+      clock(),
+    );
+    return analysis;
+  });
   route("get", "/recovery", async (req, client) => {
     const c = await context(client, req.userId);
     if (c.assignments.length > 500)
@@ -228,20 +265,41 @@ export function addCalendarRoutes(
     };
   });
   route("post", "/proposals", async (req, client) => {
-    const from = parse(dateSchema, req.body?.from);
     const c = await context(client, req.userId);
+    const from =
+      req.body?.mode === "adaptive"
+        ? localDate(clock(), c.preferences.timezone)
+        : parse(dateSchema, req.body?.from);
     const today = localDate(clock(), c.preferences.timezone);
     if (from < today || from > plusDays(today, 90))
       fail(400, "Start your seven-day plan today or within the next 90 days.");
     if (c.assignments.length > 500)
       fail(400, "Weekly scheduling supports up to 500 assignments.");
     const mode = req.body?.mode || "week";
-    if (!["week", "recovery"].includes(mode))
+    if (!["week", "recovery", "adaptive"].includes(mode))
       fail(400, "Unknown schedule mode.");
+    const target =
+      mode === "adaptive" ? adaptiveTarget(c, req.body.target) : null;
+    if (
+      mode === "adaptive" &&
+      !["start", "reorganize", "free"].includes(req.body.action)
+    )
+      fail(400, "Choose an adaptive scheduling action.");
+    if (
+      mode === "adaptive" &&
+      req.body.action === "start" &&
+      !adaptiveAnalysis(c, target, clock()).canStart
+    )
+      fail(
+        409,
+        "No suitable session can start now. Refresh the suggestion after your break or review your availability.",
+      );
     const data =
-        mode === "recovery"
-          ? recoveryPlan(c, from, clock())
-          : generateWeek(c, from, clock()),
+        mode === "adaptive"
+          ? adaptivePlan(c, target, req.body.action, clock())
+          : mode === "recovery"
+            ? recoveryPlan(c, from, clock())
+            : generateWeek(c, from, clock()),
       proposalId = randomUUID();
     const expires = new Date(clock() + 15 * 60000);
     // One pending proposal per account. Accepted proposals are retained for history.
@@ -274,21 +332,66 @@ export function addCalendarRoutes(
     if (proposal.accepted)
       fail(409, "This schedule has already been accepted.");
     const c = await context(client, req.userId);
+    const acceptanceNow = clock();
     if (
-      new Date(proposal.expires_at).getTime() <= clock() ||
+      new Date(proposal.expires_at).getTime() <= acceptanceNow ||
       proposal.snapshot !== hash(c) ||
-      proposal.data.sessions.some(
-        (s) => new Date(s.starts_at).getTime() < clock(),
-      )
+      (proposal.data.action !== "start" &&
+        proposal.data.sessions.some(
+          (s) => new Date(s.starts_at).getTime() < acceptanceNow,
+        ))
     )
       fail(
         409,
         "Your calendar, assignments, or available time changed. Generate a fresh preview before accepting.",
       );
+    let acceptedSessions = proposal.data.sessions;
+    if (proposal.data.mode === "adaptive") {
+      adaptiveTarget(c, proposal.data.target);
+      if (proposal.data.action === "start") {
+        const fresh = adaptiveAnalysis(c, proposal.data.target, acceptanceNow);
+        const original = proposal.data.sessions[0];
+        const next = fresh.recommendation;
+        if (
+          !fresh.canStart ||
+          !original ||
+          !next ||
+          next.assignment_id !== original.assignment_id
+        )
+          fail(
+            409,
+            "Your available time or suggested task changed. Refresh and review again.",
+          );
+        const end = Math.min(
+          Date.parse(original.ends_at),
+          Date.parse(next.ends_at),
+        );
+        const minutes = Math.floor((end - acceptanceNow) / 60000);
+        if (
+          minutes <
+          Math.min(
+            15,
+            (Date.parse(original.ends_at) - Date.parse(original.starts_at)) /
+              60000,
+          )
+        )
+          fail(
+            409,
+            "Too little of the reviewed session remains. Refresh the suggestion.",
+          );
+        acceptedSessions = [
+          {
+            ...next,
+            starts_at: new Date(acceptanceNow).toISOString(),
+            ends_at: new Date(acceptanceNow + minutes * 60000).toISOString(),
+          },
+        ];
+      }
+    }
     for (const sessionId of proposal.data.cancelIds || []) {
       const changed = await client.query(
         "UPDATE calendar_sessions SET status='canceled' WHERE id=$1 AND user_id=$2 AND status='planned' AND starts_at>$3 RETURNING id",
-        [sessionId, req.userId, new Date(clock())],
+        [sessionId, req.userId, new Date(acceptanceNow)],
       );
       if (!changed.rows.length)
         fail(
@@ -296,11 +399,14 @@ export function addCalendarRoutes(
           "A session has started or changed. Generate a fresh recovery preview.",
         );
     }
-    for (const s of proposal.data.sessions)
+    const createdSessionIds = [];
+    for (const s of acceptedSessions) {
+      const sessionId = randomUUID();
+      createdSessionIds.push(sessionId);
       await client.query(
         "INSERT INTO calendar_sessions(id,user_id,assignment_id,title,starts_at,ends_at,reason) VALUES ($1,$2,$3,$4,$5,$6,$7)",
         [
-          randomUUID(),
+          sessionId,
           req.userId,
           s.assignment_id,
           s.title,
@@ -309,11 +415,17 @@ export function addCalendarRoutes(
           s.reason,
         ],
       );
+      if (proposal.data.mode === "adaptive" && proposal.data.action === "start")
+        await client.query(
+          "UPDATE calendar_sessions SET status='active',actual_start=$3 WHERE id=$1 AND user_id=$2",
+          [sessionId, req.userId, new Date(acceptanceNow)],
+        );
+    }
     await client.query(
       "UPDATE calendar_proposals SET accepted=TRUE WHERE id=$1 AND user_id=$2",
       [proposal.id, req.userId],
     );
-    return { accepted: true };
+    return { accepted: true, sessionIds: createdSessionIds };
   });
   route("put", "/sessions/:id", async (req, client) => {
     const s = (
@@ -338,6 +450,14 @@ export function addCalendarRoutes(
         now >= start) ||
       (status === "canceled" && ["planned", "active"].includes(s.status));
     if (!allowed) fail(400, "That session action is not available now.");
+    if (status === "active") {
+      const active = await client.query(
+        "SELECT id FROM calendar_sessions WHERE user_id=$1 AND status='active'",
+        [req.userId],
+      );
+      if (active.rows.length)
+        fail(409, "Finish your active session before starting another.");
+    }
     await client.query(
       "UPDATE calendar_sessions SET status=$3,actual_start=CASE WHEN $3='active' THEN $4 ELSE actual_start END,actual_end=CASE WHEN status='active' AND $3<>'active' THEN $4 ELSE actual_end END WHERE id=$1 AND user_id=$2",
       [s.id, req.userId, status, new Date(now)],

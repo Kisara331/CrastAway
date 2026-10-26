@@ -1,6 +1,6 @@
 # Smart Calendar: first CrastAway 2.0 increment
 
-This increment completes the manual Smart Calendar and deterministic weekly scheduler. **Recovery Mode is now available; see [Recovery Mode](RECOVERY.md). Automatic early-completion redistribution remains deferred.** Existing authentication, assignments, and AI Study Planner remain unchanged. Calendar scheduling does not call OpenAI or consume its quota.
+This increment completes the manual Smart Calendar and deterministic weekly scheduler. **Recovery Mode is now available; see [Recovery Mode](RECOVERY.md). Stage 2 early-completion suggestions are available; see [Adaptive Scheduling](ADAPTIVE.md).** Existing authentication, assignments, and AI Study Planner remain unchanged. Calendar scheduling does not call OpenAI or consume its quota.
 
 ## Deployment and data safety
 

@@ -13,6 +13,23 @@ export const sessionInterval = (s) => ({
   start: new Date(s.starts_at).getTime(),
   end: new Date(s.ends_at).getTime(),
 });
+// Completed sessions retain their planned times for history, but verified actual
+// finish times release unused occupancy for subsequent, explicitly approved plans.
+export function recordedInterval(s) {
+  const planned = sessionInterval(s);
+  const start = s.actual_start ? new Date(s.actual_start).getTime() : NaN;
+  const end = s.actual_end ? new Date(s.actual_end).getTime() : NaN;
+  return ["completed", "missed"].includes(s.status) &&
+    Number.isFinite(start) &&
+    Number.isFinite(end) &&
+    start >= planned.start &&
+    start < planned.end &&
+    end > start
+    ? { start: planned.start, end }
+    : null;
+}
+export const occupiedInterval = (s) =>
+  recordedInterval(s) || sessionInterval(s);
 export function blockedIntervals(preferences, events, from, to) {
   const p = preferences;
   const blocked = expandEvents(events, from, to, p.timezone);
@@ -33,17 +50,20 @@ export function generateWeek(
   { preferences: p, events, sessions, assignments },
   from,
   now,
+  options = {},
 ) {
   const to = plusDays(from, 6);
   const blocks = blockedIntervals(p, events, from, to);
-  const existing = sessions.filter((s) =>
-    ["planned", "active", "completed"].includes(s.status),
+  const existing = sessions.filter(
+    (s) =>
+      ["planned", "active", "completed"].includes(s.status) ||
+      (s.status === "missed" && recordedInterval(s)),
   );
   // Reserve a full break around existing sessions; never insert new work into an already accepted break.
   const spacing = Math.max(p.bufferMinutes, p.breakMinutes) * MINUTE;
   blocks.push(
     ...existing.map((s) => {
-      const b = sessionInterval(s);
+      const b = occupiedInterval(s);
       return { start: b.start - spacing, end: b.end + spacing };
     }),
   );
@@ -61,7 +81,7 @@ export function generateWeek(
         .filter(
           (s) =>
             s.assignment_id === a.id &&
-            s.status !== "completed" &&
+            ["planned", "active"].includes(s.status) &&
             sessionInterval(s).end > now &&
             sessionInterval(s).end <= deadline,
         )
@@ -79,11 +99,11 @@ export function generateWeek(
   const warnings = [];
   let count = 0,
     nextAllowed = 0;
-  for (let date = from; date <= to; date = plusDays(date, 1)) {
+  days: for (let date = from; date <= to; date = plusDays(date, 1)) {
     const dayStart = timestamp(date, "00:00", p.timezone),
       dayEnd = timestamp(plusDays(date, 1), "00:00", p.timezone);
     let used = existing.reduce((sum, s) => {
-      const b = sessionInterval(s);
+      const b = occupiedInterval(s);
       return (
         sum +
         Math.max(0, Math.min(b.end, dayEnd) - Math.max(b.start, dayStart)) /
@@ -106,10 +126,13 @@ export function generateWeek(
     for (const window of merged) {
       let cursor = Math.max(
         window.start,
-        Math.ceil((now + 5 * MINUTE) / MINUTE) * MINUTE,
+        options.notBefore ?? Math.ceil((now + 5 * MINUTE) / MINUTE) * MINUTE,
         nextAllowed,
       );
-      while (cursor < window.end && used < p.maxDailyMinutes) {
+      while (
+        cursor < Math.min(window.end, options.notAfter ?? Infinity) &&
+        used < p.maxDailyMinutes
+      ) {
         const obstruction = blocks.find(
           (b) => b.start <= cursor && b.end > cursor,
         );
@@ -119,7 +142,10 @@ export function generateWeek(
         }
         const nextBlock = blocks
           .filter((b) => b.start > cursor)
-          .reduce((end, b) => Math.min(end, b.start), window.end);
+          .reduce(
+            (end, b) => Math.min(end, b.start),
+            Math.min(window.end, options.notAfter ?? Infinity),
+          );
         // Urgency dominates; workload pressure, difficulty and grade weight break ties.
         const candidates = work
           .filter((a) => a.remaining > 0 && a.deadline > cursor)
@@ -166,6 +192,7 @@ export function generateWeek(
         a.remaining -= duration;
         used += duration;
         count++;
+        if (proposed.length >= (options.maxSessions ?? Infinity)) break days;
         const pause =
           Math.max(
             p.bufferMinutes,
@@ -217,7 +244,7 @@ export function generateWeek(
   };
 }
 function blocksConflict(s, p, events, from, to) {
-  const b = sessionInterval(s);
+  const b = occupiedInterval(s);
   return (
     localDate(b.start, p.timezone) >= from &&
     localDate(b.start, p.timezone) <= to &&

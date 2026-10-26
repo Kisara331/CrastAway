@@ -53,11 +53,40 @@ export type RecoverySummary = {
   overdueCount: number;
   unscheduledMinutes: number;
 };
+export type AdaptiveTarget =
+  | { assignmentId: string; sessionId?: never }
+  | { sessionId: string; assignmentId?: never };
+export type AdaptiveAnalysis = {
+  target: AdaptiveTarget;
+  title: string;
+  futureMinutes: number;
+  futureSessionCount: number;
+  canStart: boolean;
+  readyAt: string | null;
+  recommendation: Session | null;
+  startReason: string;
+  timing: {
+    actualStart: string;
+    actualEnd: string;
+    elapsedMinutes: number;
+    unusedMinutes: number;
+    remainingMinutes: number;
+    endsAt: string;
+  } | null;
+};
 export type Proposal = {
   id: string;
   expires_at: string;
   data: {
-    mode?: "recovery";
+    mode?: "recovery" | "adaptive";
+    action?: "start" | "reorganize" | "free";
+    target?: AdaptiveTarget;
+    completion?: {
+      title: string;
+      futureMinutes: number;
+      futureSessionCount: number;
+      timing: AdaptiveAnalysis["timing"];
+    };
     cancelIds?: string[];
     summary?: RecoverySummary;
     changes?: {
@@ -119,6 +148,23 @@ export const calendarApi = {
         (occurrence ? `?occurrence=${occurrence}` : ""),
       { method: "DELETE" },
     ),
+  adaptive: (target: AdaptiveTarget) =>
+    request<AdaptiveAnalysis>(
+      "/calendar/adaptive?" +
+        new URLSearchParams(target as Record<string, string>).toString(),
+    ),
+  adaptivePreview: (
+    target: AdaptiveTarget,
+    action: "start" | "reorganize" | "free",
+  ) =>
+    request<Proposal>("/calendar/proposals", {
+      method: "POST",
+      body: JSON.stringify({
+        mode: "adaptive",
+        target,
+        action,
+      }),
+    }),
   recovery: () =>
     request<{
       from: string;

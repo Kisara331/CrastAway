@@ -1,3 +1,5 @@
+import AdaptiveScheduling from "./components/AdaptiveScheduling";
+import type { AdaptiveTarget } from "./calendar";
 import CalendarPage from "./components/CalendarPage";
 import { calendarApi } from "./calendar";
 import Brand from "./components/Brand";
@@ -39,6 +41,10 @@ export default function App() {
   const { session } = useAuth();
   const page = useLocation().pathname;
   const [calendarEnabled, setCalendarEnabled] = useState(false);
+  const [adaptiveTarget, setAdaptiveTarget] = useState<AdaptiveTarget | null>(
+    null,
+  );
+  const [calendarRevision, setCalendarRevision] = useState(0);
   useEffect(() => {
     let canceled = false;
     calendarApi
@@ -156,6 +162,12 @@ export default function App() {
           : [...old, saved],
       );
       setEditing(null);
+      if (
+        calendarEnabled &&
+        saved.progress === 100 &&
+        assignments.find((item) => item.id === saved.id)?.progress !== 100
+      )
+        setAdaptiveTarget({ assignmentId: saved.id });
       setNotice(
         saved.progress === 100
           ? "One more done. Make room for your next small win."
@@ -714,7 +726,21 @@ export default function App() {
             </Link>
           </div>
         )}
-        {page === "/calendar" && <CalendarPage />}
+        {page === "/calendar" && (
+          <CalendarPage key={calendarRevision} onAdaptive={setAdaptiveTarget} />
+        )}
+        {calendarEnabled && adaptiveTarget && (
+          <AdaptiveScheduling
+            target={adaptiveTarget}
+            close={() => setAdaptiveTarget(null)}
+            applied={() => {
+              setCalendarRevision((n) => n + 1);
+              setNotice(
+                "Your schedule choice is saved. Assignment progress is unchanged.",
+              );
+            }}
+          />
+        )}
         {page === "/settings" && <AccountPage />}
         <footer className="mt-8 flex flex-wrap justify-between gap-3 text-xs text-stone-500">
           <p>CrastAway · Less procrastination. More progress.</p>
