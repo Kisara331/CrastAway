@@ -50,7 +50,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.colorScheme = resolved;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", resolved === "dark" ? "#142522" : "#174f48");
+      ?.setAttribute("content", resolved === "dark" ? "#111318" : "#174f48");
   }, [resolved]);
   function setPreference(value: ThemePreference) {
     setValue(value);

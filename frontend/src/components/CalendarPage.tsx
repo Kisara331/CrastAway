@@ -1,7 +1,8 @@
+import FocusTimer from "./FocusTimer";
 import { AdaptiveReview, adaptiveAcceptLabel } from "./AdaptiveScheduling";
 import type { AdaptiveTarget } from "../calendar";
 import { RecoveryPanel, RecoveryChanges } from "./RecoveryPanel";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   addDays,
@@ -67,6 +68,39 @@ export default function CalendarPage({
   const count = view === "month" ? 42 : view === "week" ? 7 : 1;
   const to = addDays(from, count - 1),
     zone = data?.preferences.timezone || "UTC";
+  const openedLink = useRef("");
+  const search = location.search;
+  useEffect(() => {
+    if (!data || !search || openedLink.current === search) return;
+    openedLink.current = search;
+    const params = new URLSearchParams(search);
+    if (!params.has("session") && !params.has("assignment")) return;
+    const target =
+      data.sessions.find((s) => s.id === params.get("session")) ||
+      data.sessions.find(
+        (s) =>
+          s.assignment_id === params.get("assignment") && s.status === "active",
+      ) ||
+      [...data.sessions]
+        .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+        .find(
+          (s) =>
+            s.assignment_id === params.get("assignment") &&
+            s.status === "planned" &&
+            Date.parse(s.ends_at) > Date.now(),
+        );
+    if (target) setSelected(target);
+    else
+      setNotice(
+        "No current study session found for this assignment. Review or generate your schedule to choose a study block.",
+      );
+  }, [data, search]);
+  useEffect(() => {
+    if (data)
+      setSelected((old) =>
+        old ? data.sessions.find((s) => s.id === old.id) || old : null,
+      );
+  }, [data]);
   async function refresh() {
     const result = await calendarApi.load(from, to);
     setData(result);
@@ -453,7 +487,7 @@ export default function CalendarPage({
                           else openEvent(e);
                         }}
                       >
-                        <small>
+                        <small className="sr-only">
                           {e.source === "class"
                             ? "My Classes · view class"
                             : "Manual · " + e.category}
@@ -476,7 +510,14 @@ export default function CalendarPage({
                         className="calendar-block calendar-study"
                         onClick={() => setSelected(s)}
                       >
-                        <small>
+                        <small
+                          className={
+                            s.status === "active" ||
+                            proposal?.data.cancelIds?.includes(s.id)
+                              ? ""
+                              : "sr-only"
+                          }
+                        >
                           {proposal?.data.cancelIds?.includes(s.id)
                             ? "Will be canceled if approved"
                             : `Accepted study · ${s.status}`}
@@ -574,7 +615,11 @@ export default function CalendarPage({
             {timeLabel(selected.ends_at, zone)} ({zone})
           </p>
           <p className="my-4">Accepted study · {selected.status}</p>
-          <p>{selected.reason}</p>
+          {selected.status === "active" && <FocusTimer session={selected} />}
+          <details className="text-sm text-stone-600 my-3">
+            <summary>Session details</summary>
+            <p>{selected.reason}</p>
+          </details>
           <p className="text-sm text-stone-500 my-4">
             Session actions never change assignment progress. Update progress on
             the Assignments page. A missed session leaves that work available to
@@ -623,7 +668,11 @@ export default function CalendarPage({
                       onClick={() =>
                         void action(async () => {
                           await calendarApi.session(selected.id, "active");
-                          setSelected(null);
+                          setSelected({
+                            ...selected,
+                            status: "active",
+                            actual_start: undefined,
+                          });
                         }, "Session started. Your start time was recorded.")
                       }
                     >

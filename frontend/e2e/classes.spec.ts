@@ -167,7 +167,7 @@ test("semesters, classes, explicit legacy linking, assignment moves and mobile d
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".class-card")).toHaveCSS(
     "background-color",
-    "rgb(30, 50, 46)",
+    "rgb(32, 36, 43)",
   );
   expect(
     await page.evaluate(
@@ -181,7 +181,7 @@ test("semesters, classes, explicit legacy linking, assignment moves and mobile d
   await page.getByRole("button", { name: "Edit class", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCSS(
     "background-color",
-    "rgb(30, 50, 46)",
+    "rgb(32, 36, 43)",
   );
   await page.screenshot({
     path: "test-results/class-form-dark-mobile.png",

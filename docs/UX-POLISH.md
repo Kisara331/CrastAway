@@ -1,0 +1,21 @@
+# Neutral dark theme and focused workspace
+
+This frontend-only update keeps the existing Light/Dark/System preference, authentication, ownership, academic relationships and scheduling/approval APIs. No migrations, backend changes, dependencies or service flags were introduced.
+
+Dark mode now uses the requested neutral roles: canvas #111318, sidebar #181B20, cards #20242B, borders #30343D, text #F3F4F6, secondary text #A5AAB5 and teal accent #79C6AF. Shared tokens cover forms, dialogs, calendar, planner and notifications. Dark decorative gradients/shadows are removed. Light mode retains its teal/sage identity.
+
+Dashboard: Up Next leads, with a study/calendar entry action, brief deadline/workload information and an expandable explanation. Upcoming deadlines and actual accepted sessions for today are prominent. The schedule panel appears only when Calendar is enabled and distinguishes accepted sessions from the separately expandable suggested study plan. Numeric overview cards are now expandable; the duplicate AI invitation was removed while planner navigation remains. Mobile ordering places task, deadlines, today's schedule and completion progress before the full assignment list.
+
+Assignment cards retain class links, deadline, progress and urgency. Difficulty/grade weight live under Workload details. Completion adds a small checkmark and short animation only when reduced motion is not requested. Calendar spacing is clearer and repeated source/status labels are visually reduced while retained for accessible names; active and pending-cancellation labels remain visible. Approval controls and preview semantics are unchanged.
+
+Focus Mode is a display for an existing active accepted session, not a new timer backend. It uses the server-returned actual_start and scheduled end; it never substitutes the planned start. Missing, invalid or future timestamps show a timing-unavailable message. The display recalculates from timestamps every second and after tab visibility changes, so it survives reloads/backgrounding without counting interval ticks. The user's device clock drives the display and is explicitly identified as such; server completion timestamps remain authoritative. No automatic start, pause, progress mutation or auto-completion is added. Finish Session still calls the original endpoint and opens Adaptive Scheduling. Closing the view does not pause a session. Up Next links into the current calendar range; if no eligible session is present, guidance directs the student to review/generate a study block.
+
+Affected components: App dashboard/assignment presentation, shared theme tokens and theme-color metadata, CalendarPage, new TodaySchedule and FocusTimer, and pure focus display calculations.
+
+Validation: 52 backend tests, 12 frontend unit tests, 20 Chromium browser tests, both TypeScript checks and production build passed. Additional focused calendar/focus checks cover final navigation. Unit tests include missing/reversed/future timing, background intervals and DST; browser tests cover reload, Finish Session, responsive layout, palette, theme persistence, and existing academic/calendar/recovery/adaptive flows. Tests use disposable databases or mocked browser services. No deployed service was tested or changed.
+
+Screenshots generated under frontend/test-results/: neutral-dashboard-dark.png, focus-dark-mobile.png, theme-auth-dark.png, crastaway-dashboard-desktop.png and crastaway-dashboard-mobile.png. These are local test artifacts, not deployment assets.
+
+Limitations: display timing depends on the device clock; no pause feature; automated browser coverage is Chromium. Manually check Safari/Firefox, mobile native controls, keyboard-only dialogs, and a real isolated test session before a later deployment. The existing approximately 501 kB main-chunk build warning remains non-blocking. The previously requested adaptive Get Ahead algorithm change is not part of this UI-only update; scheduling behavior is preserved.
+
+All changes target dev with [skip render]. No Render deployment, main changes, existing database changes or deployed feature enablement.

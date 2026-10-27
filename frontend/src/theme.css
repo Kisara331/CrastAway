@@ -9,29 +9,29 @@
   --line: #dce3dd;
 }
 :root[data-theme="dark"] {
-  --canvas: #142522;
-  --surface: #1e322e;
-  --surface-soft: #293f38;
-  --ink: #edf3ee;
-  --ink-muted: #bbcdbf;
-  --ink-accent: #a9d8c0;
-  --line: #496158;
-  --color-stone-50: #253b34;
-  --color-stone-100: #2b4139;
-  --color-stone-200: #496158;
-  --color-stone-300: #647b70;
-  --color-stone-400: #a0b5a8;
-  --color-stone-500: #afc2b5;
-  --color-stone-600: #c0d0c5;
-  --color-stone-700: #d7e2d9;
-  --color-stone-800: #edf3ee;
-  --color-stone-900: #f4f7f3;
-  --color-emerald-50: #29473b;
-  --color-emerald-100: #345443;
-  --color-emerald-200: #a9d8c0;
+  --canvas: #111318;
+  --surface: #20242b;
+  --surface-soft: #252a32;
+  --ink: #f3f4f6;
+  --ink-muted: #a5aab5;
+  --ink-accent: #79c6af;
+  --line: #30343d;
+  --color-stone-50: #252a32;
+  --color-stone-100: #292e37;
+  --color-stone-200: #30343d;
+  --color-stone-300: #555d6b;
+  --color-stone-400: #a5aab5;
+  --color-stone-500: #a5aab5;
+  --color-stone-600: #b7bcc6;
+  --color-stone-700: #d6d9df;
+  --color-stone-800: #f3f4f6;
+  --color-stone-900: #f3f4f6;
+  --color-emerald-50: #263832;
+  --color-emerald-100: #2c4039;
+  --color-emerald-200: #79c6af;
   --color-emerald-300: #a6d6b8;
   --color-emerald-400: #91c6a9;
-  --color-emerald-700: #a9d8c0;
+  --color-emerald-700: #79c6af;
   --color-emerald-800: #b2dfc3;
   --color-emerald-900: #d2ebd8;
   --color-red-50: #482d2d;
@@ -307,16 +307,16 @@ dialog {
   margin-bottom: 1.5rem;
 }
 :root[data-theme="dark"] .primary {
-  background: #a9d8c0;
-  color: #142b23;
+  background: #79c6af;
+  color: #111318;
   box-shadow: none;
 }
 :root[data-theme="dark"] .primary:hover {
-  background: #c0e5cf;
+  background: #95d8c3;
 }
 :root[data-theme="dark"] .focus-card,
 :root[data-theme="dark"] .auth-story {
-  background: #244a40;
+  background: #20242b;
 }
 :root[data-theme="dark"] .focus-card .text-emerald-100,
 :root[data-theme="dark"] .focus-card .text-emerald-50 {
@@ -329,16 +329,16 @@ dialog {
   background: var(--line);
 }
 :root[data-theme="dark"] progress::-webkit-progress-value {
-  background: #a9d8c0;
+  background: #79c6af;
 }
 :root[data-theme="dark"] progress::-moz-progress-bar {
-  background: #a9d8c0;
+  background: #79c6af;
 }
 :root[data-theme="dark"] .ring-track {
   stroke: var(--line);
 }
 :root[data-theme="dark"] .ring-value {
-  stroke: #a9d8c0;
+  stroke: #79c6af;
 }
 :root[data-theme="dark"] .calendar-block {
   background: #38344b;
@@ -355,7 +355,7 @@ dialog {
 }
 :root[data-theme="dark"] .event-exercise,
 :root[data-theme="dark"] .calendar-study {
-  background: #2d483b;
+  background: #263832;
 }
 :root[data-theme="dark"] .event-other {
   background: #303f4a;
@@ -411,4 +411,230 @@ dialog {
 }
 .class-card {
   min-width: 0;
+}
+
+/* Neutral productivity surfaces; accents carry meaning without tinting the canvas. */
+:root {
+  --sidebar: var(--surface);
+}
+:root[data-theme="dark"] {
+  --sidebar: #181b20;
+}
+:root[data-theme="dark"] .workspace-sidebar {
+  background: var(--sidebar);
+}
+:root[data-theme="dark"]
+  :is(
+    .panel,
+    .stat,
+    .assignment-dialog,
+    .calendar-dialog,
+    .auth-form-wrap,
+    .momentum-card,
+    .assistant-invite,
+    .focus-card
+  ) {
+  box-shadow: none;
+}
+:root[data-theme="dark"]
+  :is(.planner-intro, .onboarding-card, .auth-story, .focus-card) {
+  background-image: none;
+}
+:root[data-theme="dark"]
+  :is(.workspace-notice, .calendar-guide, .assistant-invite, .momentum-card) {
+  background: var(--surface);
+}
+:root[data-theme="dark"] .nav-item.active {
+  background: #252e30;
+  box-shadow: inset 3px 0 var(--ink-accent);
+}
+:root[data-theme="dark"] .focus-card {
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .auth-story {
+  background: var(--sidebar);
+}
+:root[data-theme="dark"] .calendar-block {
+  background: #282c35;
+}
+:root[data-theme="dark"] .calendar-study {
+  background: #263832;
+  border-color: var(--ink-accent);
+}
+:root[data-theme="dark"] .event-personal {
+  background: #332d38;
+}
+.focus-orbit {
+  display: none;
+}
+.focus-card {
+  padding: 1.5rem;
+}
+.focus-card h2 {
+  margin-top: 0.65rem;
+}
+.focus-bottom {
+  margin-top: 1rem;
+}
+.dashboard-summary {
+  margin-top: 1.5rem;
+}
+.dashboard-summary summary,
+.suggested-plan summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+.upcoming-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.upcoming-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+.upcoming-list button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.upcoming-list span {
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+.assignment-card {
+  padding: 1rem;
+}
+.assignment-card.is-complete {
+  border-left: 3px solid var(--ink-accent);
+}
+.assignment-card.is-complete h3::after {
+  content: " ✓";
+  color: var(--ink-accent);
+}
+.assignment-details {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  margin-top: 0.6rem;
+}
+.assignment-details summary {
+  cursor: pointer;
+}
+.momentum-note {
+  display: none;
+}
+.momentum-ring {
+  width: 6rem;
+  height: 6rem;
+}
+.calendar-day-cell {
+  padding: 0.8rem;
+}
+.calendar-block {
+  padding: 0.65rem;
+  gap: 0.2rem;
+}
+.calendar-block strong {
+  margin: 0.15rem 0;
+}
+.calendar-block small {
+  font-size: 0.65rem;
+}
+.calendar-unscheduled {
+  max-height: 24rem;
+}
+.focus-timer {
+  padding: 1.5rem;
+  margin: 1rem 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface-soft);
+}
+.focus-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  letter-spacing: -0.04em;
+}
+.focus-timer progress {
+  width: 100%;
+  height: 0.5rem;
+  margin: 1rem 0;
+}
+@media (max-width: 760px) {
+  .calendar-day-cell h3 {
+    font-size: 0.85rem;
+  }
+  .calendar-block {
+    padding: 0.8rem;
+  }
+  .calendar-block strong {
+    font-size: 0.9rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .assignment-card.is-complete {
+    animation: completion-settle 220ms ease-out;
+  }
+  @keyframes completion-settle {
+    from {
+      opacity: 0.7;
+      transform: translateY(2px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+:root[data-theme="dark"] dialog::backdrop {
+  background: rgb(9 11 16 / 65%);
+}
+:root[data-theme="dark"] .assignment-card button {
+  color: var(--ink-accent);
+}
+:root[data-theme="dark"] .assignment-card button:last-child {
+  color: var(--ink-muted);
+}
+@media (max-width: 1279px) {
+  .dashboard-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .dashboard-layout > .min-w-0,
+  .dashboard-layout .dashboard-rail {
+    display: contents;
+  }
+  .dashboard-layout .focus-card {
+    order: 1;
+    width: 100%;
+  }
+  .dashboard-layout > .min-w-0 > .panel:not(.assignment-panel) {
+    order: 2;
+    width: 100%;
+    margin-top: 0;
+  }
+  .dashboard-layout [aria-label="Today's scheduled study"] {
+    order: 3;
+    width: 100%;
+  }
+  .dashboard-layout .momentum-card {
+    order: 4;
+    width: 100%;
+  }
+  .dashboard-layout .assignment-panel {
+    order: 5;
+    width: 100%;
+    margin-top: 0;
+  }
+  .dashboard-layout .suggested-plan {
+    order: 6;
+    width: 100%;
+  }
 }

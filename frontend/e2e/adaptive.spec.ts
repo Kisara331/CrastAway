@@ -319,7 +319,7 @@ test("reorganization preview survives refresh, works on mobile, and missed sessi
     .click();
   await page.getByRole("button", { name: "Review Freed Study Time" }).click();
   const dialog = page.getByRole("dialog", { name: "Your time, your choice" });
-  await expect(dialog).toHaveCSS("background-color", "rgb(30, 50, 46)");
+  await expect(dialog).toHaveCSS("background-color", "rgb(32, 36, 43)");
   await dialog.getByRole("button", { name: "Reorganize My Schedule" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(

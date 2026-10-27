@@ -12,7 +12,7 @@ test("theme settings persist, navigation toggles by keyboard, and pages share da
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator(".panel").first()).toHaveCSS(
     "background-color",
-    "rgb(30, 50, 46)",
+    "rgb(32, 36, 43)",
   );
   await page.reload();
   await expect(
@@ -22,11 +22,11 @@ test("theme settings persist, navigation toggles by keyboard, and pages share da
   await page.getByRole("button", { name: "＋ Add assignment" }).click();
   await expect(page.getByRole("dialog")).toHaveCSS(
     "background-color",
-    "rgb(30, 50, 46)",
+    "rgb(32, 36, 43)",
   );
   await expect(page.getByLabel("Assignment title")).toHaveCSS(
     "background-color",
-    "rgb(30, 50, 46)",
+    "rgb(32, 36, 43)",
   );
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "AI Study Planner" }).click();
@@ -34,7 +34,7 @@ test("theme settings persist, navigation toggles by keyboard, and pages share da
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.locator(".ring-number")).toHaveCSS(
     "fill",
-    "rgb(169, 216, 192)",
+    "rgb(121, 198, 175)",
   );
   await page.screenshot({
     path: "test-results/theme-dashboard-dark.png",
@@ -103,7 +103,7 @@ test("saved dark theme is applied before React loads, including auth; blocked st
   await page.reload();
   await expect(page.locator(".auth-form-wrap")).toHaveCSS(
     "background-color",
-    "rgb(30, 50, 46)",
+    "rgb(32, 36, 43)",
   );
   await page.screenshot({
     path: "test-results/theme-auth-dark.png",
