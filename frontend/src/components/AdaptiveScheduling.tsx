@@ -34,8 +34,33 @@ export function AdaptiveReview({ proposal }: { proposal: Proposal }) {
           ? "These unnecessary sessions will be canceled without adding more study."
           : p.action === "start"
             ? "Confirm to start this assignment now. We will recheck your available time before starting the timer."
-            : "Review how your remaining assignments could use the available time in the next seven days."}
+            : "Get ahead on your work: review later sessions moving into released time in the next seven days."}
       </p>
+      {p.explanation && <p className="calendar-guide">{p.explanation}</p>}
+      {!!p.changes?.moved.length && (
+        <section aria-label="Sessions moving earlier">
+          <h4 className="font-semibold">
+            Move earlier ({p.changes.moved.length})
+          </h4>
+          <ul className="space-y-4 mt-3">
+            {p.changes.moved.map(({ before, after }) => (
+              <li className="calendar-window" key={before.id}>
+                <strong>{after.title}</strong>
+                <p className="text-sm mt-2">Before: {label(before)}</p>
+                <p className="text-sm mt-2">After: {label(after)}</p>
+                <p className="text-sm mt-2">
+                  {durationLabel(
+                    (Date.parse(after.ends_at) - Date.parse(after.starts_at)) /
+                      60000,
+                  )}{" "}
+                  · same study time
+                </p>
+                <p className="text-sm text-stone-600 mt-2">{after.reason}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="calendar-form-grid">
         <div>
           <h4 className="font-semibold">
@@ -51,9 +76,11 @@ export function AdaptiveReview({ proposal }: { proposal: Proposal }) {
           </ul>
         </div>
         <div>
-          <h4 className="font-semibold">After · add ({p.sessions.length})</h4>
+          <h4 className="font-semibold">
+            After · add ({p.changes?.added.length ?? p.sessions.length})
+          </h4>
           <ul className="calendar-unscheduled">
-            {p.sessions.map((s, i) => (
+            {(p.changes?.added ?? p.sessions).map((s, i) => (
               <li key={i}>
                 <strong>{s.title}</strong>
                 <p>{label(s)}</p>
@@ -64,9 +91,10 @@ export function AdaptiveReview({ proposal }: { proposal: Proposal }) {
         </div>
       </div>
       <p className="text-sm text-stone-500">
-        Other accepted sessions, manual commitments and completed session
-        records stay in place. No assignment progress changes. You can decline
-        without changing your schedule.
+        Only the moves listed above change other accepted sessions. Classes,
+        manual commitments and completed session records stay in place. No
+        assignment progress changes. You can decline without changing your
+        schedule.
       </p>
     </section>
   );
@@ -146,7 +174,7 @@ export default function AdaptiveScheduling({
     }
   }
   return (
-    <CalendarDialog title="Your time, your choice" close={close}>
+    <CalendarDialog title="Your time, your choice" close={close} busy={busy}>
       {!analysis && !error && (
         <p role="status">Checking your completed work and available time…</p>
       )}
@@ -220,8 +248,9 @@ export default function AdaptiveScheduling({
             </button>
           </div>
           <p className="text-xs text-stone-500 mt-3">
-            Choosing free time is always okay. If future sessions need removal,
-            you’ll review that change before confirming.
+            Reorganize can bring later study forward without adding duplicate
+            hours. Choosing free time is always okay. If future sessions need
+            removal, you’ll review that change before confirming.
           </p>
         </>
       )}

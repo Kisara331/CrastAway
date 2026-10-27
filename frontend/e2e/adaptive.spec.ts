@@ -1,3 +1,5 @@
+import { adaptivePlan, adaptiveAnalysis } from "../../backend/src/adaptive.js";
+import { defaultPreferences } from "../../backend/src/calendar-model.js";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mockServices, login } from "./fixtures";
@@ -347,4 +349,181 @@ test("reorganization preview survives refresh, works on mobile, and missed sessi
     page.getByRole("region", { name: "Recovery Mode", exact: true }),
   ).toBeVisible();
   expect(c.next.progress).toBe(0);
+});
+
+test("Get Ahead shows real Thursday/Friday to Tuesday moves for fully allocated work and waits for explicit approval", async ({
+  page,
+}) => {
+  const now = Date.parse("2026-11-02T08:00:00Z");
+  await page.clock.install({ time: new Date(now) });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const done = {
+    id: "11111111-1111-4111-8111-111111111120",
+    title: "Emergency assignment",
+    course: "CS4800",
+    due: "2026-11-03",
+    hours: 8,
+    difficulty: 5,
+    weight: 60,
+    progress: 0,
+  };
+  const project = {
+    ...done,
+    id: "11111111-1111-4111-8111-111111111121",
+    title: "Project",
+    due: "2026-11-05",
+    hours: 2,
+  };
+  const homework = {
+    ...done,
+    id: "11111111-1111-4111-8111-111111111122",
+    title: "Homework",
+    due: "2026-11-06",
+    hours: 1,
+  };
+  const records = [done, project, homework];
+  await mockServices(page, records);
+  let counter = 0;
+  const block = (a: typeof done, date: string, hour: number) => ({
+    id: "session-" + counter++,
+    assignment_id: a.id,
+    title: a.title,
+    starts_at: date + "T" + String(hour).padStart(2, "0") + ":00:00Z",
+    ends_at: date + "T" + String(hour + 1).padStart(2, "0") + ":00:00Z",
+    status: "planned",
+    reason: "Accepted study",
+  });
+  let sessions = [
+    ...Array.from({ length: 8 }, (_, i) => block(done, "2026-11-03", 9 + i)),
+    block(project, "2026-11-05", 9),
+    block(project, "2026-11-05", 11),
+    block(homework, "2026-11-06", 9),
+  ];
+  const preferences = {
+    ...defaultPreferences(),
+    sessionMinutes: 60,
+    maxDailyMinutes: 180,
+  };
+  let proposal: any = null,
+    accepted = 0;
+  const context = () => ({
+    preferences,
+    assignments: records,
+    sessions,
+    events: [],
+  });
+  await page.route("**/api/assignments**", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      Object.assign(
+        records.find((a) => a.id === body.id)!,
+        body,
+      );
+      return route.fulfill({ json: body });
+    }
+    return route.fulfill({ json: records });
+  });
+  await page.route("**/api/calendar**", async (route) => {
+    const req = route.request(),
+      path = new URL(req.url()).pathname;
+    if (path.endsWith("/status"))
+      return route.fulfill({ json: { enabled: true } });
+    if (path.endsWith("/adaptive"))
+      return route.fulfill({
+        json: adaptiveAnalysis(context(), { assignmentId: done.id }, now),
+      });
+    if (path.endsWith("/proposals") && req.method() === "POST") {
+      proposal = {
+        id: "proposal",
+        expires_at: "2026-11-02T08:15:00Z",
+        data: adaptivePlan(
+          context(),
+          { assignmentId: done.id },
+          req.postDataJSON().action,
+          now,
+        ),
+      };
+      return route.fulfill({ json: proposal });
+    }
+    if (path.endsWith("/accept")) {
+      accepted++;
+      sessions = [
+        ...sessions.filter((s) => !proposal.data.cancelIds.includes(s.id)),
+        ...proposal.data.sessions.map((s: any, i: number) => ({
+          ...s,
+          id: "new-" + i,
+          status: "planned",
+        })),
+      ];
+      proposal = null;
+      return route.fulfill({ json: { accepted: true } });
+    }
+    if (path.endsWith("/recovery"))
+      return route.fulfill({
+        json: {
+          summary: {
+            missedCount: 0,
+            conflictCount: 0,
+            overdueCount: 0,
+            remainingMinutes: 180,
+            availableMinutes: 180,
+            unscheduledMinutes: 0,
+          },
+          warnings: [],
+        },
+      });
+    return route.fulfill({ json: { ...context(), occurrences: [], proposal } });
+  });
+  await login(page);
+  await page
+    .locator("article.assignment-card")
+    .filter({ hasText: "Emergency assignment" })
+    .getByRole("button", { name: "Mark complete" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Your time, your choice" });
+  await dialog.getByRole("button", { name: "Reorganize My Schedule" }).click();
+  const moves = dialog.getByRole("region", { name: "Sessions moving earlier" });
+  await expect(moves).toBeVisible();
+  await expect(moves).toContainText("Thu, Nov 5");
+  await expect(moves).toContainText("Fri, Nov 6");
+  await expect(moves).toContainText("Tue, Nov 3");
+  await expect(
+    moves.getByText("1 hr · same study time", { exact: true }),
+  ).toHaveCount(3);
+  expect(proposal.data.changes.added).toHaveLength(0);
+  expect(accepted).toBe(0);
+  expect(
+    sessions
+      .filter((s) => s.assignment_id !== done.id)
+      .every(
+        (s) =>
+          s.starts_at.startsWith("2026-11-05") ||
+          s.starts_at.startsWith("2026-11-06"),
+      ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "test-results/get-ahead-tuesday-mobile.png",
+    fullPage: true,
+  });
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await page.goto("/calendar");
+  await page.reload();
+  const preview = page.getByRole("region", { name: "Schedule preview" });
+  await expect(
+    preview.getByRole("region", { name: "Sessions moving earlier" }),
+  ).toContainText("Tue, Nov 3");
+  expect(accepted).toBe(0);
+  await preview.getByRole("button", { name: "Apply Revised Schedule" }).click();
+  await expect(preview).not.toBeVisible();
+  expect(accepted).toBe(1);
+  expect(sessions).toHaveLength(3);
+  expect(sessions.every((s) => s.starts_at.startsWith("2026-11-03"))).toBe(
+    true,
+  );
 });

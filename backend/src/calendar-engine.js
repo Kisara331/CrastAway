@@ -165,7 +165,11 @@ export function generateWeek(
         const a = candidates.find(
           (x) =>
             Math.min(nextBlock, x.deadline) - cursor >=
-            Math.min(15, x.remaining) * MINUTE,
+            Math.max(
+              options.minimumSessionMinutes || 0,
+              Math.min(15, x.remaining),
+            ) *
+              MINUTE,
         );
         if (!a) {
           cursor = nextBlock;
@@ -180,7 +184,14 @@ export function generateWeek(
             (Math.min(nextBlock, a.deadline) - cursor) / MINUTE,
           ),
         );
-        if (duration < Math.min(15, a.remaining)) break;
+        if (
+          duration <
+          Math.max(
+            options.minimumSessionMinutes || 0,
+            Math.min(15, a.remaining),
+          )
+        )
+          break;
         const end = cursor + duration * MINUTE;
         proposed.push({
           assignment_id: a.id,

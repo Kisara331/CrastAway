@@ -84,6 +84,7 @@ export type Proposal = {
   expires_at: string;
   data: {
     mode?: "recovery" | "adaptive";
+    explanation?: string;
     action?: "start" | "reorganize" | "free";
     target?: AdaptiveTarget;
     completion?: {

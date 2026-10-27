@@ -78,7 +78,8 @@ test("completed assignments release only their future planned sessions, with no 
     "reorganize",
     at("09:30"),
   );
-  assert.deepEqual(plan.cancelIds, [future.id, beyond.id]);
+  assert.deepEqual(plan.cancelIds, [future.id, beyond.id, other.id]);
+  assert.equal(plan.changes.moved[0].before.id, other.id);
   assert.ok(plan.sessions.every((s) => s.assignment_id === next.id));
   assert.ok(
     plan.sessions.every(
@@ -536,4 +537,283 @@ test("unfinished recorded work still consumes the daily budget and requires a br
       60000,
     15,
   );
+});
+
+// Exact live regression: Tuesday released by an eight-hour completed assignment,
+// while every minute of Project/Homework is already reserved Thursday/Friday.
+function aheadScenario() {
+  const done = assignment({
+    title: "Emergency assignment",
+    hours: 8,
+    progress: 100,
+    due: "2026-11-06",
+  });
+  const project = assignment({ title: "Project", hours: 2, due: "2026-11-05" });
+  const homework = assignment({
+    title: "Homework",
+    hours: 1,
+    due: "2026-11-06",
+  });
+  const block = (a, date, hour) =>
+    session(a, "09:00", "10:00", {
+      starts_at: date + "T" + hour + ":00:00Z",
+      ends_at:
+        date + "T" + String(Number(hour) + 1).padStart(2, "0") + ":00:00Z",
+    });
+  const freed = Array.from({ length: 8 }, (_, i) =>
+    block(done, "2026-11-03", String(9 + i).padStart(2, "0")),
+  );
+  const later = [
+    block(project, "2026-11-05", "09"),
+    block(project, "2026-11-05", "11"),
+    block(homework, "2026-11-06", "09"),
+  ];
+  const c = context({
+    preferences: {
+      ...defaultPreferences(),
+      sessionMinutes: 60,
+      maxDailyMinutes: 180,
+    },
+    assignments: [done, project, homework],
+    sessions: [...freed, ...later],
+  });
+  return { done, project, homework, freed, later, c };
+}
+test("GET AHEAD REGRESSION: fully allocated Thursday Project and Friday Homework move into freed Tuesday without extra minutes", () => {
+  const { done, project, homework, later, c } = aheadScenario();
+  const original = JSON.stringify(c);
+  const minutes = (s) =>
+    (sessionInterval(s).end - sessionInterval(s).start) / 60000;
+  for (const a of [project, homework])
+    assert.equal(
+      later
+        .filter((s) => s.assignment_id === a.id)
+        .reduce((n, s) => n + minutes(s), 0),
+      a.hours * 60,
+    );
+  const plan = adaptivePlan(
+    c,
+    { assignmentId: done.id },
+    "reorganize",
+    at("08:00"),
+  );
+  assert.equal(plan.changes.moved.length, 3);
+  assert.equal(plan.changes.added.length, 0);
+  assert.deepEqual(
+    plan.changes.moved.map((m) => m.after.assignment_id),
+    [project.id, project.id, homework.id],
+  );
+  for (const { before, after } of plan.changes.moved) {
+    assert.match(before.starts_at, /2026-11-0[56]/);
+    assert.match(after.starts_at, /2026-11-03/);
+    assert.ok(Date.parse(after.starts_at) < Date.parse(before.starts_at));
+    assert.equal(minutes(before), minutes(after));
+    assert.ok(plan.cancelIds.includes(before.id));
+  }
+  const after = [
+    ...c.sessions.filter((s) => !plan.cancelIds.includes(s.id)),
+    ...plan.sessions,
+  ];
+  for (const a of [project, homework])
+    assert.equal(
+      after
+        .filter((s) => s.assignment_id === a.id)
+        .reduce((n, s) => n + minutes(s), 0),
+      a.hours * 60,
+    );
+  assert.equal(JSON.stringify(c), original);
+  assert.match(plan.explanation, /Get ahead/);
+  assert.deepEqual(
+    plan,
+    adaptivePlan(c, { assignmentId: done.id }, "reorganize", at("08:00")),
+  );
+  const free = adaptivePlan(c, { assignmentId: done.id }, "free", at("08:00"));
+  assert.equal(free.changes.moved.length, 0);
+  assert.equal(free.sessions.length, 0);
+  assert.ok(later.every((s) => !free.cancelIds.includes(s.id)));
+});
+test("get-ahead keeps class/manual commitments, sleep, personal time, breaks and daily caps; never moves protected session states", () => {
+  const { done, project, c, later } = aheadScenario();
+  c.preferences.maxDailyMinutes = 120;
+  c.preferences.windows = [{ days: [2], start: "08:00", end: "18:00" }];
+  c.preferences.protectedTime = [{ days: [2], start: "14:00", end: "16:00" }];
+  c.events = [
+    {
+      id: randomUUID(),
+      data: {
+        title: "Class",
+        category: "classes",
+        date: "2026-11-03",
+        until: "2026-11-03",
+        repeatDays: [2],
+        start: "09:00",
+        end: "10:30",
+        source: "class",
+        timezone: "UTC",
+      },
+    },
+    {
+      id: randomUUID(),
+      data: {
+        title: "Work",
+        category: "work",
+        date: "2026-11-03",
+        until: null,
+        repeatDays: [],
+        start: "12:00",
+        end: "13:00",
+      },
+    },
+  ];
+  const locked = ["active", "completed", "missed"].map((status) =>
+    session(project, "07:00", "07:30", { status }),
+  );
+  const historical = session(project, "06:00", "06:30");
+  c.sessions.push(...locked, historical);
+  const plan = adaptivePlan(
+    c,
+    { assignmentId: done.id },
+    "reorganize",
+    at("08:00"),
+  );
+  const blocks = blockedIntervals(
+    c.preferences,
+    c.events,
+    "2026-11-02",
+    "2026-11-08",
+  );
+  assert.ok(plan.changes.moved.length > 0);
+  assert.ok(plan.totalMinutes <= 120);
+  for (const s of plan.sessions) {
+    assert.ok(!blocks.some((b) => overlaps(b, sessionInterval(s))));
+    assert.match(s.starts_at, /2026-11-03/);
+  }
+  const sorted = [...plan.sessions].sort(
+    (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at),
+  );
+  for (let i = 1; i < sorted.length; i++)
+    assert.ok(
+      Date.parse(sorted[i].starts_at) - Date.parse(sorted[i - 1].ends_at) >=
+        10 * 60000,
+    );
+  assert.ok(
+    [...locked, historical].every((s) => !plan.cancelIds.includes(s.id)),
+  );
+  assert.ok(later.some((s) => !plan.cancelIds.includes(s.id)));
+});
+test("small gaps, current session limits and no released time leave allocated work unchanged", () => {
+  const { done, c, later, freed } = aheadScenario();
+  c.sessions = [{ ...freed[0], ends_at: "2026-11-03T09:30:00Z" }, ...later];
+  let p = adaptivePlan(c, { assignmentId: done.id }, "reorganize", at("08:00"));
+  assert.equal(p.changes.moved.length, 0);
+  assert.equal(p.sessions.length, 0);
+  c.sessions = later;
+  p = adaptivePlan(c, { assignmentId: done.id }, "reorganize", at("08:00"));
+  assert.equal(p.sessions.length, 0);
+  assert.equal(p.cancelIds.length, 0);
+  c.sessions = [...freed, ...later];
+  c.preferences.sessionMinutes = 30;
+  p = adaptivePlan(c, { assignmentId: done.id }, "reorganize", at("08:00"));
+  assert.equal(p.changes.moved.length, 0);
+  assert.equal(p.sessions.length, 0);
+});
+test("get-ahead atomic approval: Thursday/Friday sessions stay until approval; stale, cross-account, rollback and repeated acceptance cannot duplicate or lose hours", async (t) => {
+  const {
+    db,
+    call,
+    state,
+    putSession,
+    done: oldDone,
+    next: oldNext,
+    future,
+  } = await fixture(t);
+  await db.query("DELETE FROM calendar_sessions WHERE id=$1", [future.id]);
+  const scenario = aheadScenario();
+  scenario.done.id = oldDone.id;
+  scenario.project.id = oldNext.id;
+  // Rebuild references after using the fixture-owned assignments.
+  for (const s of scenario.freed) s.assignment_id = oldDone.id;
+  for (const s of scenario.later)
+    if (s.title === "Project") s.assignment_id = oldNext.id;
+  await call("put", "/assignments/" + oldDone.id)
+    .send(scenario.done)
+    .expect(200);
+  await call("put", "/assignments/" + oldNext.id)
+    .send(scenario.project)
+    .expect(200);
+  await call("post", "/assignments").send(scenario.homework).expect(201);
+  for (const s of [...scenario.freed, ...scenario.later]) await putSession(s);
+  await call("put", "/calendar/preferences")
+    .send(scenario.c.preferences)
+    .expect(200);
+  const preview = async () =>
+    (
+      await call("post", "/calendar/proposals")
+        .send({
+          mode: "adaptive",
+          action: "reorganize",
+          target: { assignmentId: oldDone.id },
+        })
+        .expect(200)
+    ).body;
+  const planned = async () =>
+    (
+      await db.query(
+        "SELECT id,assignment_id,starts_at,ends_at FROM calendar_sessions WHERE user_id=$1 AND status='planned' ORDER BY id",
+        [A],
+      )
+    ).rows;
+  const original = await planned();
+  let p = await preview();
+  assert.equal(p.data.changes.moved.length, 3);
+  assert.ok(
+    p.data.changes.moved.every((m) =>
+      m.after.starts_at.startsWith("2026-11-03"),
+    ),
+  );
+  assert.deepEqual(await planned(), original);
+  await call("post", "/calendar/proposals/" + p.id + "/accept", "b").expect(
+    404,
+  );
+  await call("post", "/calendar/proposals", "b")
+    .send({
+      mode: "adaptive",
+      action: "reorganize",
+      target: { assignmentId: oldDone.id },
+    })
+    .expect(404);
+  await call("put", "/calendar/preferences")
+    .send({ ...scenario.c.preferences, bufferMinutes: 6 })
+    .expect(200);
+  await call("post", "/calendar/proposals/" + p.id + "/accept").expect(409);
+  assert.deepEqual(await planned(), original);
+  p = await preview();
+  state.fail = true;
+  await call("post", "/calendar/proposals/" + p.id + "/accept").expect(500);
+  state.fail = false;
+  assert.deepEqual(await planned(), original);
+  const responses = await Promise.all([
+    call("post", "/calendar/proposals/" + p.id + "/accept"),
+    call("post", "/calendar/proposals/" + p.id + "/accept"),
+  ]);
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+  const rows = await planned();
+  assert.equal(rows.length, 3);
+  for (const a of [scenario.project, scenario.homework]) {
+    const minutes = rows
+      .filter((s) => s.assignment_id === a.id)
+      .reduce(
+        (n, s) => n + (new Date(s.ends_at) - new Date(s.starts_at)) / 60000,
+        0,
+      );
+    assert.equal(minutes, a.hours * 60);
+  }
+  assert.ok(
+    rows.every((s) =>
+      new Date(s.starts_at).toISOString().startsWith("2026-11-03"),
+    ),
+  );
+  const again = await preview();
+  assert.equal(again.data.sessions.length, 0);
+  assert.equal(again.data.cancelIds.length, 0);
 });

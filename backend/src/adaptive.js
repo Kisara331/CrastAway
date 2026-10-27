@@ -1,3 +1,4 @@
+import { getAheadPlan } from "./get-ahead.js";
 import { generateWeek, sessionInterval } from "./calendar-engine.js";
 import { localDate, plusDays } from "./calendar-model.js";
 
@@ -108,7 +109,9 @@ export function adaptiveAnalysis(context, target, now) {
 export function adaptivePlan(context, target, action, now) {
   const analysis = adaptiveAnalysis(context, target, now);
   const { obsolete, reorganized } = analysis;
-  let sessions = action === "reorganize" ? reorganized.sessions : [];
+  const ahead =
+    action === "reorganize" ? getAheadPlan(context, analysis, now) : null;
+  let sessions = ahead ? ahead.sessions : [];
   if (action === "start")
     sessions = analysis.canStart ? [analysis.recommendation] : [];
   const plan = {
@@ -117,12 +120,23 @@ export function adaptivePlan(context, target, action, now) {
     action,
     target,
     sessions,
-    cancelIds: obsolete.map((s) => s.id),
-    changes: { added: sessions, removed: obsolete, moved: [], unchanged: 0 },
+    cancelIds: [
+      ...obsolete.map((s) => s.id),
+      ...(ahead?.moved.map((m) => m.before.id) || []),
+    ],
+    changes: {
+      added: ahead ? ahead.added : sessions,
+      removed: obsolete,
+      moved: ahead?.moved || [],
+      unchanged:
+        analysis.revised.sessions.filter((s) => s.status === "planned").length -
+        (ahead?.moved.length || 0),
+    },
+    explanation: ahead?.explanation,
     totalMinutes: sessions.reduce((sum, s) => sum + duration(s), 0),
     coveredAssignments: new Set(sessions.map((s) => s.assignment_id)).size,
-    unscheduled: action === "reorganize" ? reorganized.unscheduled : [],
-    warnings: action === "reorganize" ? reorganized.warnings : [],
+    unscheduled: [],
+    warnings: [],
     completion: {
       title: analysis.title,
       futureMinutes: analysis.futureMinutes,
