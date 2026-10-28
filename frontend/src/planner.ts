@@ -1,4 +1,5 @@
 export interface Assignment {
+  class_id?: string | null;
   id: string; title: string; course: string; due: string;
   hours: number; difficulty: number; weight: number; progress: number;
 }

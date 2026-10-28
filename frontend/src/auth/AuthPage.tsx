@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../Theme";
 import Brand from "../components/Brand";
 import Icon from "../components/Icon";
 import { useState } from "react";
@@ -211,6 +212,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       </section>
       <section className="auth-form-panel">
         <div className="auth-form-wrap">
+          <div className="auth-theme-control">
+            <ThemeToggle />
+          </div>
           <p className="eyebrow">
             {mode === "signup" ? "YOUR FRESH START" : "YOUR CRASTAWAY SPACE"}
           </p>

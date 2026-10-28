@@ -1,3 +1,4 @@
+import type { CourseClass } from "../academics";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { isAssignment } from "../planner";
@@ -6,6 +7,7 @@ import type { Assignment } from "../planner";
 export default function AssignmentForm({
   initial,
   courses,
+  classes,
   onSave,
   onClose,
   busy,
@@ -13,6 +15,7 @@ export default function AssignmentForm({
 }: {
   initial: Assignment;
   courses: string[];
+  classes?: CourseClass[];
   onSave: (a: Assignment) => void;
   onClose: () => void;
   busy: boolean;
@@ -79,6 +82,35 @@ export default function AssignmentForm({
                 placeholder="e.g. Search algorithms homework"
               />
             </label>
+            {classes && (
+              <label className="sm:col-span-2">
+                Class (optional)
+                <select
+                  value={draft.class_id || ""}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      class_id: e.target.value || null,
+                      course:
+                        draft.course ||
+                        classes.find((c) => c.id === e.target.value)?.code ||
+                        "",
+                    })
+                  }
+                >
+                  <option value="">No class — keep original course text</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} — {c.name}
+                      {c.archived ? " (archived)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-xs text-stone-500">
+                  Your original Course text is preserved independently.
+                </span>
+              </label>
+            )}
             <label>
               Course
               <input

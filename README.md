@@ -52,3 +52,9 @@ until an operator verifies ownership and explicitly migrates them.
 
 The public-release target is 100 users by November 10, 2026. Real email delivery,
 provider quality, and two-account isolation should be verified on staging before inviting students.
+
+## Smart Calendar (opt-in on dev)
+
+The first CrastAway 2.0 increment adds personal commitments, availability, and a deterministic weekly scheduler with explicit preview approval. It stays disabled by default (`CALENDAR_ENABLED=false`); migration 003 runs only when explicitly enabled.
+
+See [calendar architecture, endpoints, limitations and isolated staging checks](docs/CALENDAR.md). Recovery Mode is implemented behind the calendar flag; see [Recovery Mode](docs/RECOVERY.md). Stage 2 early-completion suggestions are implemented; see [Adaptive Scheduling](docs/ADAPTIVE.md). Stage 3 Light/Dark/System themes are available; see [Theme behavior and testing](docs/THEMES.md). Stage 4 My Classes and semester management are implemented behind `CLASSES_ENABLED`; see [schema, API, limitations and isolated staging setup](docs/CLASSES.md).

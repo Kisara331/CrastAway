@@ -10,7 +10,10 @@ export const pool = new Pool({
       : undefined,
 });
 
-export async function initializeDatabase(db = pool) {
+export async function initializeDatabase(
+  db = pool,
+  { calendarEnabled = false, classesEnabled = false } = {},
+) {
   await db.query(`
     CREATE TABLE IF NOT EXISTS assignments (
       id UUID PRIMARY KEY,
@@ -36,4 +39,18 @@ export async function initializeDatabase(db = pool) {
       "utf8",
     ),
   );
+  if (classesEnabled)
+    await db.query(
+      await readFile(
+        new URL("../migrations/004_academics.sql", import.meta.url),
+        "utf8",
+      ),
+    );
+  if (calendarEnabled)
+    await db.query(
+      await readFile(
+        new URL("../migrations/003_calendar.sql", import.meta.url),
+        "utf8",
+      ),
+    );
 }

@@ -18,6 +18,8 @@ function Pages() {
       "/dashboard": "Dashboard",
       "/assignments": "Assignments",
       "/planner": "AI Study Planner",
+      "/calendar": "Calendar",
+      "/classes": "My Classes",
       "/settings": "Account Settings",
       "/login": "Welcome back",
       "/signup": "Create your account",
@@ -50,7 +52,14 @@ function Pages() {
         path="/reset-password"
         element={<AuthPage key="reset" mode="reset" />}
       />
-      {["/dashboard", "/assignments", "/planner", "/settings"].map((path) => (
+      {[
+        "/dashboard",
+        "/assignments",
+        "/classes",
+        "/calendar",
+        "/planner",
+        "/settings",
+      ].map((path) => (
         <Route
           key={path}
           path={path}

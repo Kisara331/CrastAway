@@ -1,3 +1,4 @@
+import { ThemeSettings } from "../Theme";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
@@ -67,6 +68,7 @@ export default function AccountPage() {
           </p>
         )}
       </section>
+      <ThemeSettings />
       <section className="panel mt-5">
         <h2>Security & privacy</h2>
         <p className="mt-3 text-sm leading-6 text-stone-500">
