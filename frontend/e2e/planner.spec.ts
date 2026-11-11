@@ -142,6 +142,68 @@ test("session persists, assignments remain functional, AI is opt-in, logout clea
   await expect(page).toHaveURL(/\/login$/);
 });
 
+const recoveryUrl = () =>
+  `/reset-password#access_token=${token("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")}&refresh_token=test-refresh&token_type=bearer&expires_in=3600&type=recovery`;
+
+test("recovery survives refresh and login/protected navigation until cancellation signs out", async ({
+  page,
+}) => {
+  const calls = await mockServices(page);
+  await login(page);
+  await page.goto(recoveryUrl());
+  const save = page.getByRole("button", { name: "Save new password" });
+  await expect(save).toBeEnabled();
+  await expect(
+    page.getByRole("link", { name: "Log in", exact: true }),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(save).toBeEnabled();
+  for (const path of ["/login", "/dashboard"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/reset-password$/);
+    await expect(save).toBeEnabled();
+  }
+  await page
+    .getByRole("button", { name: "Cancel and return to login" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Log in", exact: true }),
+  ).toBeVisible();
+  expect(calls.some((c) => c.path.endsWith("/logout"))).toBe(true);
+  expect(calls.some((c) => c.path.endsWith("/user") && c.body?.password)).toBe(
+    false,
+  );
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/reset-password");
+  await expect(save).toBeDisabled();
+});
+
+test("an ordinary session cannot authorize a direct reset or a rejected or used callback", async ({
+  page,
+}) => {
+  await mockServices(page);
+  await login(page);
+  for (const path of [
+    "/reset-password",
+    "/reset-password?error_code=otp_expired",
+    "/reset-password#error=access_denied&error_code=otp_expired",
+    "/reset-password#type=recovery",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("alert")).toContainText(
+      "invalid or has expired",
+    );
+    await expect(
+      page.getByRole("button", { name: "Save new password" }),
+    ).toBeDisabled();
+  }
+  await page.goto("/dashboard");
+  await expect(
+    page.getByRole("button", { name: "Log out", exact: true }),
+  ).toBeVisible();
+});
+
 test("password reset request and recovery callback update the password", async ({
   page,
 }) => {
@@ -150,9 +212,7 @@ test("password reset request and recovery callback update the password", async (
   await page.getByLabel("Email address").fill(user.email);
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("status")).toContainText("If an account exists");
-  await page.goto(
-    `/reset-password#access_token=${token()}&refresh_token=test-refresh&token_type=bearer&expires_in=3600&type=recovery`,
-  );
+  await page.goto(recoveryUrl());
   await page
     .getByLabel("New password", { exact: true })
     .fill("New-long-test-password");
@@ -165,6 +225,27 @@ test("password reset request and recovery callback update the password", async (
     calls.find((c) => c.path.endsWith("/user") && c.body?.password)?.body
       .password,
   ).toBe("New-long-test-password");
+  await page
+    .getByRole("link", { name: "Sign in with your new password" })
+    .click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
+  const updated = calls.find(
+    (c) => c.path.endsWith("/user") && c.body?.password,
+  )!.body.password;
+  await page.route("**/auth/v1/token**", (route) => {
+    if (route.request().postDataJSON().password !== updated)
+      return route.fulfill({
+        status: 400,
+        json: { code: "invalid_credentials", message: "Invalid credentials" },
+      });
+    return route.fallback();
+  });
+  await page.getByLabel("Email address").fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill(updated);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test("expired recovery links cannot submit a new password", async ({

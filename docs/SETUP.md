@@ -203,3 +203,9 @@ No lint script is configured in the repository. TypeScript compilation, unit/API
 tests, and browser flows run in CI. Browser screenshots and traces are uploaded
 as CI artifacts on failure. No paid model request or real SMTP delivery is exercised
 by the automated tests; complete the staging smoke test above with your own accounts.
+
+### Password recovery sessions
+
+The standard Supabase email link establishes an authenticated session. CrastAway opens its password form after the SDK emits `PASSWORD_RECOVERY`. The browser remembers only the non-secret Supabase session ID to resume the flow across refreshes, tab changes, and direct navigation. Canceling or saving a new password signs out that session with local scope. After saving, the student signs in with the new password.
+
+This route guard controls the CrastAway interface. A recovery access token has the normal authenticated user's API permissions until it expires. Signing out revokes the session's refresh capability. Supabase handles email-link expiry and one-time redemption; a callback fragment containing already-issued, still-valid bearer credentials must be treated as sensitive. The application does not implement server-enforced recovery-only sessions.

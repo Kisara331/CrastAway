@@ -40,7 +40,7 @@ export function authMessage(error: unknown) {
 }
 
 export default function AuthPage({ mode }: { mode: Mode }) {
-  const { session, error: sessionError } = useAuth();
+  const { session, recovery, error: sessionError } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -49,16 +49,48 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const callbackError = new URLSearchParams(window.location.hash.slice(1)).has(
-    "error",
-  );
+  const [saved, setSaved] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const callbackError = [
+    window.location.hash.slice(1),
+    window.location.search,
+  ].some((part) => {
+    const params = new URLSearchParams(part);
+    return params.has("error") || params.has("error_code");
+  });
+  // The SDK clears a successful implicit callback. A rejected callback can
+  // leave credentials in the fragment while preserving an older session.
+  const pendingFragment = new URLSearchParams(window.location.hash.slice(1));
+  const validReset =
+    recovery &&
+    !!session &&
+    !callbackError &&
+    !pendingFragment.has("access_token") &&
+    !pendingFragment.has("type");
   const newPassword = mode === "signup" || mode === "reset";
   if (session && (mode === "login" || mode === "signup"))
     return <Navigate to="/dashboard" replace />;
 
+  async function leaveRecovery() {
+    if (!supabase || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      if (saved) setFinished(true);
+      else navigate("/login", { replace: true });
+    } catch {
+      setError("Could not sign out. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!supabase || busy) return;
+    if (!supabase || busy || (mode === "reset" && (!validReset || saved)))
+      return;
     setError("");
     setNotice("");
     if (mode === "signup" && !name.trim()) {
@@ -111,9 +143,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         if (error) throw error;
         setPassword("");
         setConfirm("");
-        setNotice(
-          "Your password has been updated. You can return to your dashboard.",
-        );
+        setSaved(true);
+        setNotice("Your password has been updated.");
+        const result = await supabase.auth.signOut({ scope: "local" });
+        if (result.error) {
+          setError("Your password was saved. Retry signing out to finish.");
+        } else {
+          setFinished(true);
+        }
       }
     } catch (failure) {
       setError(authMessage(failure));
@@ -151,9 +188,15 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   return (
     <main className="auth-layout">
       <section className="auth-story">
-        <Link to="/login" className="brand">
-          <Brand />
-        </Link>
+        {mode === "reset" ? (
+          <div className="brand">
+            <Brand />
+          </div>
+        ) : (
+          <Link to="/login" className="brand">
+            <Brand />
+          </Link>
+        )}
         <div className="auth-story-content">
           <p className="eyebrow">A CLEARER HEAD. A CALMER SEMESTER.</p>
           <h1>
@@ -233,7 +276,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               Account access is being set up. Please try again later.
             </p>
           )}
-          {(callbackError || (mode === "reset" && !session)) && (
+          {!saved && (callbackError || (mode === "reset" && !validReset)) && (
             <p role="alert" className="error-message">
               This link is invalid or has expired.{" "}
               <Link to="/forgot-password" className="text-link">
@@ -249,20 +292,16 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           {notice && (
             <div role="status" className="success-message">
               {notice}
-              {mode === "reset" && (
-                <Link to="/dashboard" className="text-link block mt-3">
-                  Return to dashboard →
+              {finished && (
+                <Link to="/login" replace className="text-link block mt-3">
+                  Sign in with your new password
                 </Link>
               )}
             </div>
           )}
-          <form onSubmit={submit} className="mt-7 space-y-5">
+          <form hidden={saved} onSubmit={submit} className="mt-7 space-y-5">
             <fieldset
-              disabled={
-                busy ||
-                !supabase ||
-                (mode === "reset" && (!session || callbackError))
-              }
+              disabled={busy || !supabase || (mode === "reset" && !validReset)}
               className="space-y-5"
             >
               {mode === "signup" && (
@@ -348,23 +387,36 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               Resend verification email
             </button>
           )}
-          <p className="mt-7 border-t border-stone-200 pt-6 text-sm text-stone-600">
-            {mode === "login" ? (
-              <>
-                New here?{" "}
-                <Link className="text-link" to="/signup">
-                  Create an account
-                </Link>
-              </>
-            ) : (
-              <>
-                Already have an account?{" "}
-                <Link className="text-link" to="/login">
-                  Log in
-                </Link>
-              </>
-            )}
-          </p>
+          {mode === "reset" ? (
+            !finished && (
+              <button
+                type="button"
+                className="text-link mt-7"
+                disabled={busy}
+                onClick={leaveRecovery}
+              >
+                {saved ? "Retry sign-out" : "Cancel and return to login"}
+              </button>
+            )
+          ) : (
+            <p className="mt-7 border-t border-stone-200 pt-6 text-sm text-stone-600">
+              {mode === "login" ? (
+                <>
+                  New here?{" "}
+                  <Link className="text-link" to="/signup">
+                    Create an account
+                  </Link>
+                </>
+              ) : (
+                <>
+                  Already have an account?{" "}
+                  <Link className="text-link" to="/login">
+                    Log in
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
         </div>
       </section>
     </main>
