@@ -11,7 +11,7 @@ import { lazy, Suspense, useEffect } from "react";
 const App = lazy(() => import("./App"));
 
 function Pages() {
-  const { session, loading } = useAuth();
+  const { session, loading, recovery } = useAuth();
   const location = useLocation();
   useEffect(() => {
     const titles: Record<string, string> = {
@@ -29,17 +29,18 @@ function Pages() {
     document.title =
       (titles[location.pathname] || "Your study space") + " | CrastAway";
   }, [location.pathname]);
-  // Recovery links must never fall through to the normal dashboard.
-  const recovery =
-    new URLSearchParams(location.hash.slice(1)).get("type") === "recovery";
-  if (recovery && location.pathname !== "/reset-password")
-    return <Navigate to={`/reset-password${location.hash}`} replace />;
   if (loading)
     return (
       <main className="session-loading" role="status">
         Opening CrastAway…
       </main>
     );
+  if (
+    (recovery ||
+      new URLSearchParams(location.hash.slice(1)).get("type") === "recovery") &&
+    location.pathname !== "/reset-password"
+  )
+    return <Navigate to="/reset-password" replace />;
   return (
     <Routes>
       <Route path="/login" element={<AuthPage key="login" mode="login" />} />

@@ -11,7 +11,7 @@ export const user = {
   user_metadata: { full_name: "Alex Student" },
   created_at: "2026-10-19",
 };
-export const token = () =>
+export const token = (sessionId = user.id) =>
   [
     Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
       "base64url",
@@ -23,7 +23,7 @@ export const token = () =>
         role: "authenticated",
         exp: Math.floor(Date.now() / 1000) + 3600,
         iat: Math.floor(Date.now() / 1000),
-        session_id: user.id,
+        session_id: sessionId,
       }),
     ).toString("base64url"),
     "test-signature",
