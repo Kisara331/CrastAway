@@ -25,6 +25,7 @@ export function createApp({
   verifyUser,
   assistant = null,
   planningProvider = null,
+  planningLog,
   calendarEnabled = false,
   classesEnabled = false,
   calendarClock,
@@ -69,7 +70,7 @@ export function createApp({
     }
   });
   app.use("/api", requireAuth(verifyUser), express.json({ limit: "16kb" }));
-  addPlanningRoutes(app, db, planningProvider);
+  addPlanningRoutes(app, db, planningProvider, planningLog);
   addAcademicRoutes(app, db, classesEnabled, calendarEnabled);
   addCalendarRoutes(app, db, calendarEnabled, calendarClock, classesEnabled);
   app.get("/api/assignments", async (req, res) => {

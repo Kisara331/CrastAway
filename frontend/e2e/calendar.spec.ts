@@ -371,3 +371,190 @@ test("Recovery Mode is reachable from dashboard and requires review before repla
   expect(state.sessions.filter((s) => s.status === "planned")).toHaveLength(1);
   expect(state.accepted()).toBe(2);
 });
+
+test("time grid supports keyboard creation, proportional blocks, saved edits, failure recovery and mobile dark mode", async ({
+  page,
+}) => {
+  const state = await mockCalendar(page);
+  await login(page);
+  await page.goto("/calendar");
+  const headings = page.locator(".time-heading strong");
+  await expect(headings.first()).toContainText("Sun");
+  await expect(headings.last()).toContainText("Sat");
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  const slot = page.getByRole("button", {
+    name: "Add event " + today + " at 09:00",
+    exact: true,
+  });
+  await slot.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Start time")).toHaveValue("09:15");
+  await expect(dialog.getByLabel("Date", { exact: true })).toHaveValue(today);
+  await dialog.getByLabel("Event title").fill("Design review");
+  await dialog.getByLabel("Category").selectOption("work");
+  await dialog.getByRole("button", { name: "Save Event" }).click();
+  await expect(dialog).not.toBeVisible();
+  const block = page.getByRole("button", {
+    name: /Manual · work Design review/,
+  });
+  await expect(block).toHaveCSS("top", "388.5px");
+  await expect(block).toHaveCSS("height", "42px");
+  await expect(block).toHaveClass(/tone-work/);
+  await page.reload();
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  await block.click();
+  await dialog.getByLabel("Start time").fill("11:00");
+  await dialog.getByLabel("End time").fill("12:30");
+  await page.route("**/api/calendar/events/event-1", (route) =>
+    route.fulfill({ status: 500, json: { error: "Could not save event." } }),
+  );
+  await dialog.getByRole("button", { name: "Save Event" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Could not save");
+  expect(state.events[0].data.start).toBe("09:15");
+  await page.unroute("**/api/calendar/events/event-1");
+  await dialog.getByRole("button", { name: "Save Event" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(block).toHaveCSS("top", "462px");
+  await expect(block).toHaveCSS("height", "63px");
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(block).toHaveCSS("background-color", "rgb(66, 53, 39)");
+  await block.scrollIntoViewIfNeeded();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "test-results/time-grid-day-dark-mobile.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  expect(
+    await page
+      .locator(".time-grid-scroll")
+      .evaluate((e) => e.scrollWidth > e.clientWidth),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await block.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: "test-results/time-grid-week-dark.png",
+    fullPage: true,
+  });
+  await block.click();
+  page.once("dialog", (d) => d.accept());
+  await dialog.getByRole("button", { name: "Delete event" }).click();
+  await expect(block).toHaveCount(0);
+});
+
+test("density scales both timelines, persists, and keeps scroll stable during edits", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(today + "T09:20:00Z") });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const state = await mockCalendar(page);
+  state.events.push(
+    {
+      id: "event-1",
+      data: {
+        title: "Short review with a long descriptive title",
+        category: "work",
+        date: today,
+        start: "09:15",
+        end: "09:30",
+        repeatDays: [],
+        until: null,
+      },
+    },
+    {
+      id: "event-2",
+      data: {
+        title: "Overlapping work",
+        category: "work",
+        date: today,
+        start: "09:00",
+        end: "10:00",
+        repeatDays: [],
+        until: null,
+      },
+    },
+  );
+  await login(page);
+  await page.goto("/calendar");
+  const density = page.getByRole("combobox", { name: "Calendar density" });
+  const block = page.getByRole("button", {
+    name: /Manual · work Short review/,
+  });
+  const scroll = page.locator(".time-grid-scroll");
+  await expect(density).toHaveValue("Compact");
+  for (const view of ["Day", "Week"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    for (const [name, pixels] of [
+      ["Compact", 42],
+      ["Comfortable", 60],
+      ["Spacious", 78],
+    ] as const) {
+      await density.selectOption(name);
+      await expect(block).toHaveCSS("top", 9.25 * pixels + "px");
+      await expect(block).toHaveCSS("height", pixels / 4 + "px");
+      await expect(
+        page.getByRole("button", {
+          name: "Add event " + today + " at 09:15",
+          exact: true,
+        }),
+      ).toHaveCSS("height", pixels / 4 + "px");
+      await expect(page.locator(".time-now")).toHaveCSS(
+        "top",
+        (9 + 20 / 60) * pixels + "px",
+      );
+      expect(
+        await block.evaluate(
+          (e) =>
+            e.getBoundingClientRect().width <
+            e.parentElement!.getBoundingClientRect().width * 0.6,
+        ),
+      ).toBe(true);
+      expect(
+        await page
+          .locator(".time-day")
+          .first()
+          .evaluate((e) => getComputedStyle(e).backgroundImage),
+      ).toContain(pixels + "px");
+    }
+  }
+  await page.reload();
+  await expect(density).toHaveValue("Spacious");
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  await scroll.evaluate((e) => {
+    e.scrollTop = 500;
+  });
+  await block.click();
+  const before = await scroll.evaluate((e) => e.scrollTop);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Event title")).toHaveValue(
+    "Short review with a long descriptive title",
+  );
+  await dialog.getByLabel("Event title").fill("Updated review");
+  await dialog.getByRole("button", { name: "Save Event" }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect.poll(() => scroll.evaluate((e) => e.scrollTop)).toBe(before);
+  await page.clock.runFor(60000);
+  await expect.poll(() => scroll.evaluate((e) => e.scrollTop)).toBe(before);
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  await expect(density).toHaveCount(0);
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  await density.selectOption("Compact");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});

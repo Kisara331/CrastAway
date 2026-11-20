@@ -1,3 +1,10 @@
+import {
+  calendarDensities,
+  readCalendarDensity,
+  saveCalendarDensity,
+} from "../calendar-density";
+import type { CalendarDensity } from "../calendar-density";
+import TimeGrid, { validSlot } from "./TimeGrid";
 import FocusTimer from "./FocusTimer";
 import { AdaptiveReview, adaptiveAcceptLabel } from "./AdaptiveScheduling";
 import type { AdaptiveTarget } from "../calendar";
@@ -33,6 +40,7 @@ export default function CalendarPage({
 }: {
   onAdaptive: (target: AdaptiveTarget) => void;
 }) {
+  const [density, setDensity] = useState(readCalendarDensity);
   const location = useLocation();
   const [recoveryOpen, setRecoveryOpen] = useState(
     () => new URLSearchParams(location.search).get("recovery") === "1",
@@ -52,9 +60,13 @@ export default function CalendarPage({
     [editing, setEditing] = useState<{
       event?: CalendarEvent;
       occurrence?: string;
+      date?: string;
+      startTime?: string;
     } | null>(null);
   const [selected, setSelected] = useState<Session | null>(null),
     [proposal, setProposal] = useState<Proposal | null>(null);
+  const [previewSession, setPreviewSession] = useState<Session | null>(null);
+  const initializedZone = useRef(false);
   const [retry, setRetry] = useState(0);
   const from =
     view === "month"
@@ -63,7 +75,7 @@ export default function CalendarPage({
           -weekday(anchor.slice(0, 7) + "-01"),
         )
       : view === "week"
-        ? addDays(anchor, -weekday(anchor))
+        ? addDays(anchor, -((weekday(anchor) + 1) % 7))
         : anchor;
   const count = view === "month" ? 42 : view === "week" ? 7 : 1;
   const to = addDays(from, count - 1),
@@ -118,6 +130,10 @@ export default function CalendarPage({
         if (!status.enabled) return;
         const result = await calendarApi.load(from, to);
         if (!canceled) {
+          if (!initializedZone.current) {
+            initializedZone.current = true;
+            setAnchor(todayInZone(result.preferences.timezone));
+          }
           setData(result);
           setProposal(result.proposal);
           if (result.proposal?.data.mode === "recovery") setRecoveryOpen(false);
@@ -432,6 +448,24 @@ export default function CalendarPage({
                   : `${dayLabel(from)}${count > 1 ? " – " + dayLabel(to) : ""}`}
               </strong>
             </div>
+            {view !== "month" && (
+              <label className="calendar-density">
+                Density
+                <select
+                  aria-label="Calendar density"
+                  value={density}
+                  onChange={(e) => {
+                    const value = e.target.value as CalendarDensity;
+                    setDensity(value);
+                    saveCalendarDensity(value);
+                  }}
+                >
+                  {Object.keys(calendarDensities).map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="calendar-view" aria-label="Calendar view">
               {(["day", "week", "month"] as const).map((v) => (
                 <button
@@ -446,145 +480,184 @@ export default function CalendarPage({
             </div>
           </div>
           <div className="calendar-legend">
-            <span>● Manual commitment</span>
-            <span>▰ Accepted study</span>
-            <span>▱ Proposed study</span>
-            <span>◆ Assignment due</span>
+            {[
+              ["classes", "Classes"],
+              ["study", "Study"],
+              ["work", "Work"],
+              ["personal", "Personal"],
+              ["protected", "Protected time / breaks"],
+              ["deadline", "Deadlines"],
+            ].map(([tone, label]) => (
+              <span key={tone} className={"legend-tone tone-" + tone}>
+                <i />
+                {label}
+              </span>
+            ))}
+            <span>▱ Dashed = preview</span>
           </div>
-          <div
-            className={`calendar-grid calendar-${view}`}
-            aria-label={`${view} calendar`}
-          >
-            {Array.from({ length: count }, (_, i) => addDays(from, i)).map(
-              (date) => {
-                const events = data.occurrences.filter(
-                  (o) =>
-                    localDay(o.start, zone) <= date &&
-                    localDay(o.end - 1, zone) >= date,
-                );
-                const sessions = data.sessions.filter(
-                  (s) =>
-                    s.status !== "canceled" &&
-                    localDay(s.starts_at, zone) <= date &&
-                    localDay(new Date(s.ends_at).getTime() - 1, zone) >= date,
-                );
-                const drafts = (proposal?.data.sessions || []).filter(
-                  (s) => localDay(s.starts_at, zone) === date,
-                );
-                const due = data.assignments.filter(
-                  (a) => a.due === date && a.progress < 100,
-                );
-                const blocks = [
-                  ...events.map((e) => ({
-                    start: e.start,
-                    key: "e" + e.id + e.occurrence,
-                    node: (
-                      <button
-                        className={`calendar-block event-${e.category} ${e.source === "class" ? "class-color-" + e.color : ""}`}
-                        onClick={() => {
-                          if (e.source === "class")
-                            navigate("/classes?class=" + e.classId);
-                          else openEvent(e);
-                        }}
-                      >
-                        <small className="sr-only">
-                          {e.source === "class"
-                            ? "My Classes · view class"
-                            : "Manual · " + e.category}
-                        </small>
-                        <strong>{e.title}</strong>
-                        <span>
-                          {timeLabel(e.start, zone)}–{timeLabel(e.end, zone)}
-                          {localDay(e.end - 1, zone) !== localDay(e.start, zone)
-                            ? " (+1 day)"
-                            : ""}
-                        </span>
-                      </button>
-                    ),
-                  })),
-                  ...sessions.map((s) => ({
-                    start: new Date(s.starts_at).getTime(),
-                    key: s.id,
-                    node: (
-                      <button
-                        className="calendar-block calendar-study"
-                        onClick={() => setSelected(s)}
-                      >
-                        <small
-                          className={
-                            s.status === "active" ||
-                            proposal?.data.cancelIds?.includes(s.id)
-                              ? ""
-                              : "sr-only"
-                          }
+          {view !== "month" ? (
+            <TimeGrid
+              hourPixels={calendarDensities[density]}
+              data={data}
+              proposal={proposal}
+              from={from}
+              count={count}
+              busy={busy || loading}
+              openEvent={(o) =>
+                o.source === "class"
+                  ? navigate("/classes?class=" + o.classId)
+                  : openEvent(o)
+              }
+              openSession={setSelected}
+              openPreview={setPreviewSession}
+              create={(date, startTime) => {
+                const [hour, minute] = startTime.split(":").map(Number);
+                if (!validSlot(date, hour * 60 + minute, zone)) {
+                  setNotice(
+                    "This local time is skipped or repeated by a clock change. Choose another slot or use Add Event to review the time explicitly.",
+                  );
+                  return;
+                }
+                setEditing({ date, startTime });
+              }}
+            />
+          ) : (
+            <div
+              className={`calendar-grid calendar-${view}`}
+              aria-label={`${view} calendar`}
+            >
+              {Array.from({ length: count }, (_, i) => addDays(from, i)).map(
+                (date) => {
+                  const events = data.occurrences.filter(
+                    (o) =>
+                      localDay(o.start, zone) <= date &&
+                      localDay(o.end - 1, zone) >= date,
+                  );
+                  const sessions = data.sessions.filter(
+                    (s) =>
+                      s.status !== "canceled" &&
+                      localDay(s.starts_at, zone) <= date &&
+                      localDay(new Date(s.ends_at).getTime() - 1, zone) >= date,
+                  );
+                  const drafts = (proposal?.data.sessions || []).filter(
+                    (s) => localDay(s.starts_at, zone) === date,
+                  );
+                  const due = data.assignments.filter(
+                    (a) => a.due === date && a.progress < 100,
+                  );
+                  const blocks = [
+                    ...events.map((e) => ({
+                      start: e.start,
+                      key: "e" + e.id + e.occurrence,
+                      node: (
+                        <button
+                          className={`calendar-block event-${e.category} ${e.source === "class" ? "class-color-" + e.color : ""}`}
+                          onClick={() => {
+                            if (e.source === "class")
+                              navigate("/classes?class=" + e.classId);
+                            else openEvent(e);
+                          }}
                         >
-                          {proposal?.data.cancelIds?.includes(s.id)
-                            ? "Will be canceled if approved"
-                            : `Accepted study · ${s.status}`}
-                        </small>
-                        <strong>{s.title}</strong>
-                        <span>
-                          {timeLabel(s.starts_at, zone)}–
-                          {timeLabel(s.ends_at, zone)}
-                        </span>
-                        {!data.assignments.some(
-                          (a) => a.id === s.assignment_id && a.progress < 100,
-                        ) && (
-                          <em>
-                            Assignment finished or removed · review session
-                          </em>
-                        )}
-                      </button>
-                    ),
-                  })),
-                  ...drafts.map((s, n) => ({
-                    start: new Date(s.starts_at).getTime(),
-                    key: "p" + n,
-                    node: (
-                      <div className="calendar-block calendar-draft">
-                        <small>Proposed study</small>
-                        <strong>{s.title}</strong>
-                        <span>
-                          {timeLabel(s.starts_at, zone)}–
-                          {timeLabel(s.ends_at, zone)}
-                        </span>
-                      </div>
-                    ),
-                  })),
-                ].sort((a, b) => a.start - b.start);
-                return (
-                  <section
-                    className={`calendar-day-cell ${!blocks.length && !due.length ? "calendar-empty-day" : ""} ${date === todayInZone(zone) ? "is-today" : ""}`}
-                    key={date}
-                    aria-label={dayLabel(date)}
-                  >
-                    <h3>
-                      {dayLabel(date)}
-                      {date === todayInZone(zone) && <span>Today</span>}
-                    </h3>
-                    {due.map((a) => (
-                      <Link
-                        key={a.id}
-                        to="/assignments"
-                        className="calendar-due"
-                      >
-                        ◆ Due: {a.title}
-                      </Link>
-                    ))}
-                    {blocks.map((b) => (
-                      <div key={b.key}>{b.node}</div>
-                    ))}
-                    {!blocks.length && !due.length && (
-                      <p className="calendar-empty">No scheduled events</p>
-                    )}
-                  </section>
-                );
-              },
-            )}
-            <p className="calendar-mobile-empty">
-              No scheduled events in this month.
-            </p>
-          </div>
+                          <small className="sr-only">
+                            {e.source === "class"
+                              ? "My Classes · view class"
+                              : "Manual · " + e.category}
+                          </small>
+                          <strong>{e.title}</strong>
+                          <span>
+                            {timeLabel(e.start, zone)}–{timeLabel(e.end, zone)}
+                            {localDay(e.end - 1, zone) !==
+                            localDay(e.start, zone)
+                              ? " (+1 day)"
+                              : ""}
+                          </span>
+                        </button>
+                      ),
+                    })),
+                    ...sessions.map((s) => ({
+                      start: new Date(s.starts_at).getTime(),
+                      key: s.id,
+                      node: (
+                        <button
+                          className="calendar-block calendar-study"
+                          onClick={() => setSelected(s)}
+                        >
+                          <small
+                            className={
+                              s.status === "active" ||
+                              proposal?.data.cancelIds?.includes(s.id)
+                                ? ""
+                                : "sr-only"
+                            }
+                          >
+                            {proposal?.data.cancelIds?.includes(s.id)
+                              ? "Will be canceled if approved"
+                              : `Accepted study · ${s.status}`}
+                          </small>
+                          <strong>{s.title}</strong>
+                          <span>
+                            {timeLabel(s.starts_at, zone)}–
+                            {timeLabel(s.ends_at, zone)}
+                          </span>
+                          {!data.assignments.some(
+                            (a) => a.id === s.assignment_id && a.progress < 100,
+                          ) && (
+                            <em>
+                              Assignment finished or removed · review session
+                            </em>
+                          )}
+                        </button>
+                      ),
+                    })),
+                    ...drafts.map((s, n) => ({
+                      start: new Date(s.starts_at).getTime(),
+                      key: "p" + n,
+                      node: (
+                        <div className="calendar-block calendar-draft">
+                          <small>Proposed study</small>
+                          <strong>{s.title}</strong>
+                          <span>
+                            {timeLabel(s.starts_at, zone)}–
+                            {timeLabel(s.ends_at, zone)}
+                          </span>
+                        </div>
+                      ),
+                    })),
+                  ].sort((a, b) => a.start - b.start);
+                  return (
+                    <section
+                      className={`calendar-day-cell ${!blocks.length && !due.length ? "calendar-empty-day" : ""} ${date === todayInZone(zone) ? "is-today" : ""}`}
+                      key={date}
+                      aria-label={dayLabel(date)}
+                    >
+                      <h3>
+                        {dayLabel(date)}
+                        {date === todayInZone(zone) && <span>Today</span>}
+                      </h3>
+                      {due.map((a) => (
+                        <Link
+                          key={a.id}
+                          to="/assignments"
+                          className="calendar-due"
+                        >
+                          ◆ Due: {a.title}
+                        </Link>
+                      ))}
+                      {blocks.map((b) => (
+                        <div key={b.key}>{b.node}</div>
+                      ))}
+                      {!blocks.length && !due.length && (
+                        <p className="calendar-empty">No scheduled events</p>
+                      )}
+                    </section>
+                  );
+                },
+              )}
+              <p className="calendar-mobile-empty">
+                No scheduled events in this month.
+              </p>
+            </div>
+          )}
           <p className="text-xs text-stone-500 mt-3">
             Times use {zone}. Date-only deadlines end at midnight in this time
             zone. Blank calendar space can still be protected sleep or personal
@@ -602,10 +675,30 @@ export default function CalendarPage({
       {editing && (
         <EventDialog
           {...editing}
-          date={anchor}
+          date={editing.date || anchor}
+          timezone={zone}
           close={() => setEditing(null)}
-          saved={refresh}
+          saved={async () => {
+            await refresh();
+            setNotice("Calendar event saved.");
+          }}
         />
+      )}
+      {previewSession && (
+        <CalendarDialog
+          title={"Preview · " + previewSession.title}
+          close={() => setPreviewSession(null)}
+        >
+          <p>
+            {dayLabel(localDay(previewSession.starts_at, zone))} ·{" "}
+            {timeLabel(previewSession.starts_at, zone)}–
+            {timeLabel(previewSession.ends_at, zone)}
+          </p>
+          <p className="my-4">{previewSession.reason}</p>
+          <p>
+            Review and accept or cancel the full schedule in Schedule preview.
+          </p>
+        </CalendarDialog>
       )}
       {selected && (
         <CalendarDialog title={selected.title} close={() => setSelected(null)}>
