@@ -1,7 +1,28 @@
 import { test, expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { mockServices, login } from "./fixtures";
 import { addDays, weekday } from "../src/calendar-dates";
+
+// Allow subpixel layout rounding, but reject even a one-pixel positioning error.
+async function expectTimelinePixels(
+  locator: Locator,
+  property: "top" | "height",
+  expected: number,
+) {
+  await expect
+    .poll(
+      async () => {
+        const actual = await locator.evaluate(
+          (element, name) =>
+            Number.parseFloat(getComputedStyle(element).getPropertyValue(name)),
+          property,
+        );
+        return Math.abs(actual - expected);
+      },
+      { message: property + " should be within 0.25px of " + expected + "px" },
+    )
+    .toBeLessThanOrEqual(0.25);
+}
 
 const today = new Date().toISOString().slice(0, 10);
 const assignment = {
@@ -399,8 +420,8 @@ test("time grid supports keyboard creation, proportional blocks, saved edits, fa
   const block = page.getByRole("button", {
     name: /Manual · work Design review/,
   });
-  await expect(block).toHaveCSS("top", "388.5px");
-  await expect(block).toHaveCSS("height", "42px");
+  await expectTimelinePixels(block, "top", 388.5);
+  await expectTimelinePixels(block, "height", 42);
   await expect(block).toHaveClass(/tone-work/);
   await page.reload();
   await page.getByRole("button", { name: "Day", exact: true }).click();
@@ -416,8 +437,8 @@ test("time grid supports keyboard creation, proportional blocks, saved edits, fa
   await page.unroute("**/api/calendar/events/event-1");
   await dialog.getByRole("button", { name: "Save Event" }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(block).toHaveCSS("top", "462px");
-  await expect(block).toHaveCSS("height", "63px");
+  await expectTimelinePixels(block, "top", 462);
+  await expectTimelinePixels(block, "height", 63);
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(block).toHaveCSS("background-color", "rgb(66, 53, 39)");
@@ -457,7 +478,13 @@ test("time grid supports keyboard creation, proportional blocks, saved edits, fa
 test("density scales both timelines, persists, and keeps scroll stable during edits", async ({
   page,
 }) => {
-  await page.clock.install({ time: new Date(today + "T09:20:00Z") });
+  const referenceTime = new Date(today + "T09:20:00Z");
+  const referenceMinutes =
+    referenceTime.getUTCHours() * 60 + referenceTime.getUTCMinutes();
+  // Install first so runFor can exercise timer callbacks later. Do not pause:
+  // initialization needs timers, but indicator assertions need a fixed Date.now.
+  await page.clock.install({ time: referenceTime });
+  await page.clock.setFixedTime(referenceTime);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const state = await mockCalendar(page);
   state.events.push(
@@ -502,17 +529,20 @@ test("density scales both timelines, persists, and keeps scroll stable during ed
       ["Spacious", 78],
     ] as const) {
       await density.selectOption(name);
-      await expect(block).toHaveCSS("top", 9.25 * pixels + "px");
-      await expect(block).toHaveCSS("height", pixels / 4 + "px");
-      await expect(
+      await expectTimelinePixels(block, "top", 9.25 * pixels);
+      await expectTimelinePixels(block, "height", pixels / 4);
+      await expectTimelinePixels(
         page.getByRole("button", {
           name: "Add event " + today + " at 09:15",
           exact: true,
         }),
-      ).toHaveCSS("height", pixels / 4 + "px");
-      await expect(page.locator(".time-now")).toHaveCSS(
+        "height",
+        pixels / 4,
+      );
+      await expectTimelinePixels(
+        page.locator(".time-now"),
         "top",
-        (9 + 20 / 60) * pixels + "px",
+        (referenceMinutes / 60) * pixels,
       );
       expect(
         await block.evaluate(
@@ -545,7 +575,13 @@ test("density scales both timelines, persists, and keeps scroll stable during ed
   await dialog.getByRole("button", { name: "Save Event" }).click();
   await expect(dialog).not.toBeVisible();
   await expect.poll(() => scroll.evaluate((e) => e.scrollTop)).toBe(before);
+  await page.clock.setFixedTime(new Date(referenceTime.getTime() + 60000));
   await page.clock.runFor(60000);
+  await expectTimelinePixels(
+    page.locator(".time-now"),
+    "top",
+    ((referenceMinutes + 1) / 60) * 78,
+  );
   await expect.poll(() => scroll.evaluate((e) => e.scrollTop)).toBe(before);
   await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(density).toHaveCount(0);
